@@ -1,0 +1,79 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$id": {
+        ".read": "auth != null && data.child('owner').val() === auth.uid",
+        ".write": "auth != null && root.child('teachers').child(auth.uid).val() === true && ((!data.exists() && $id.matches(/^[0-9]{6}$/) && newData.child('owner').val() === auth.uid) || (auth != null && data.child('owner').val() === auth.uid && (!newData.exists() || newData.child('owner').val() === auth.uid)))",
+        "groups": {
+          ".read": "auth != null"
+        },
+        "view": {
+          ".read": "auth != null"
+        },
+        "summary": {
+          ".read": "auth != null"
+        },
+        "users": {
+          "$u": {
+            ".read": "auth != null && auth.uid === $u",
+            ".write": "auth != null && auth.uid === $u && root.child('rooms').child($id).child('owner').exists() && !data.exists()",
+            ".validate": "newData.hasChildren(['name','team'])",
+            "team": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-F]$/)"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "boards": {
+          "$g": {
+            ".read": "auth != null && root.child('rooms').child($id).child('users').child(auth.uid).child('team').val() === $g",
+            "$post": {
+              ".write": "auth != null && root.child('rooms').child($id).child('users').child(auth.uid).child('team').val() === $g && !data.exists() && newData.child('by').val() === root.child('rooms').child($id).child('users').child(auth.uid).child('name').val() && newData.child('page').val() === root.child('rooms').child($id).child('view').child('page').val()+1",
+              ".validate": "newData.hasChildren(['text','by','page'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length <= 300"
+              },
+              "by": {
+                ".validate": "newData.isString()"
+              },
+              "page": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "answers": {
+          "$p": {
+            "$u": {
+              ".read": "auth != null && auth.uid === $u",
+              ".write": "auth != null && auth.uid === $u && root.child('rooms').child($id).child('users').child(auth.uid).exists() && $p === 'p'+root.child('rooms').child($id).child('view').child('page').val() && root.child('rooms').child($id).child('view').child('show').val() === false && newData.child('round').val() === root.child('rooms').child($id).child('view').child('round').val() && root.child('rooms').child($id).child('view').child('slide/type').val().matches(/^(single|multi|chart|branch|sort)$/)",
+              ".validate": "newData.hasChildren(['round','values'])",
+              "round": {
+                ".validate": "newData.isNumber()"
+              },
+              "values": {
+                ".validate": "newData.hasChild('0')",
+                "$i": {
+                  ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() < 100 && root.child('rooms').child($id).child('view').child('slide/items').child(''+newData.val()).exists()"
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

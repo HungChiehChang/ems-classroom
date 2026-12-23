@@ -1,0 +1,172 @@
+import {auth,at,login,get,set,onValue,update,remove,push,view} from './cloud.js'
+const params=new URLSearchParams(location.search),id=params.get('room'),mode=params.get('mode'),host=mode==='host',screenMode=mode==='screen',student=!host&&!screenMode
+let r,last='',draft=[],state,root,uid,user,board={},offset=0,online=false,stopMine,stopBoard,summary={},mine,pageKey='',spec,auto=0
+const path='rooms/'+id,loc=k=>at(path+(k?'/'+k:'')),url=mode=>new URL('live.html?room='+id+'&mode='+mode,location.href).href,base=url('student')
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+if(screenMode){document.body.className='screen';$('full').hidden=false;$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+function qr(url){let q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),p='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))p+='M'+j+' '+i+'h1v1h-1z';return '<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+p+'"/></svg>'}
+function draw(){
+ let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
+ $('login').hidden=!student||!!active;$('room').hidden=!$('login').hidden
+ $('brand').textContent=r.courseName+(active?'　／　'+r.user.join(' 組 · '):host?'　／　講師':'')
+ $('status').textContent='已報到 '+r.members+' 人'+(vote?'　已答 '+r.submitted+' 人':'')
+ if(student&&!active)return
+ let left=Math.ceil(Math.max(0,r.until?r.until-r.now:r.left));$('timer').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':')
+ $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode;$('compose').hidden=host;$('layout').className=host?'grid':''
+ $('progress').max=r.total;$('progress').value=r.page+1
+ if(!screenMode){
+ $('teamTitle').textContent=host?'各組情報　／　僅講師可看全部':r.user[0]+' 組情報　／　同組及講師可見'
+ let msgs=list=>list.map(m=>'<div class=msg><strong>'+esc(m.by)+' · P'+m.page+'</strong><br>'+esc(m.text)+'</div>').join('')
+ let html=host?Object.entries(r.boards).map(([g,b])=>'<p>'+g+' 組　'+r.groups[g]+' 人</p>'+msgs(b)).join(''):msgs(r.board)||'<p>尚無情報</p>'
+ if($('board').dataset.old!==html){$('board').innerHTML=html;$('board').dataset.old=html}
+ }
+ let tag=[r.id,r.page,r.round,r.step,r.show,JSON.stringify(r.mine)].join('/')
+ if(tag===last)return
+ last=tag;window.speechSynthesis?.cancel()
+ if(host){
+ $('titles').innerHTML=r.titles.map((v,i)=>'<option value='+i+'>'+(i+1)+' · '+esc(v)+'</option>').join('');$('titles').value=r.page
+ $('note').hidden=false;$('note').textContent='講師筆記　'+s.note
+ $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
+ }
+ $('chapter').textContent=(r.page+1)+' / '+r.total+'　　'+s.chapter
+ $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='steps'?'跟著講師逐項討論。':t==='sort'?'在手機上點選項目上移一格。':s.sub
+ let a=$('activity');a.innerHTML='';$('results').innerHTML=''
+ draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]
+ function choices(){
+ a.innerHTML='<div class=stack>'+ (t==='sort'?draft:items.map((_,i)=>i)).map((i,j)=>'<button data-i='+i+' class="'+(draft.includes(i)&&t!=='sort'?'on':'')+'" '+(!active||r.show?'disabled':'')+'>'+(t==='sort'?j+1:String.fromCharCode(65+i))+'　'+esc(items[i])+(t==='sort'&&active?'　↑':'')+'</button>').join('')+'</div>'
+ if(active&&!r.show){
+ a.querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;if(t==='sort'){let j=draft.indexOf(i);if(j){draft.splice(j,1);draft.splice(j-1,0,i)}}else if(t==='multi')draft=draft.includes(i)?draft.filter(k=>k!==i):[...draft,i];else draft=[i];choices()})
+ if(t==='sort')a.insertAdjacentHTML('beforeend','<p>點選項目上移一格</p>')
+ a.insertAdjacentHTML('beforeend','<button class=hot id=submit>'+(r.mine?'已送出 · 更新答案':'送出答案')+'</button>')
+ $('submit').onclick=()=>{if(draft.length){$('submit').textContent='送出中…';api({a:'answer',page:r.page,round:r.round,v:draft}).then(ok=>{if($('submit'))$('submit').textContent=ok?'已送出 · 更新答案':'重試送出'})}}
+ }
+ }
+ if(vote){
+ if(!r.show)choices()
+ else{
+ let results=t==='sort'?'<p>答對 '+r.correct+' / '+r.submitted+' 人</p>':items.map((v,i)=>'<div>'+esc(v)+'　<strong>'+r.counts[i]+' 票</strong><div class=bar><div style="width:'+100*r.counts[i]/(r.submitted||1)+'%"></div></div></div>').join('')
+ if(s.answer)results+='<section>參考答案　'+s.answer.map(i=>t==='sort'?esc(items[i]):String.fromCharCode(65+i)).join(t==='sort'?' → ':'、')+'<br>'+esc(s.why)+'</section>'
+ if(t==='branch')results+=s.paths.map((path,i)=>'<p>'+String.fromCharCode(65+i)+'　'+path.map(esc).join(' · ')+'</p>').join('')
+ $('results').innerHTML=results
+ }
+ }else if(t==='join')a.innerHTML=active?'已報到，請等候講師。':qr(r.base)+'<br>教室代碼 '+id
+ else if(t==='media'){
+ a.innerHTML='<button id=say>▶ 朗讀交班</button><details><summary>逐字稿</summary>'+esc(s.script)+'</details><label>本機影音<input type=file accept="audio/*,video/*"></label><div id=player></div>'
+ $('say').onclick=()=>{let u=new SpeechSynthesisUtterance(s.script);u.lang='zh-TW';speechSynthesis.speak(u)}
+ a.querySelector('input').onchange=e=>{let f=e.target.files[0];if(f){let v=document.createElement(f.type.startsWith('video')?'video':'audio');v.controls=true;v.src=URL.createObjectURL(f);$('player').replaceChildren(v)}}
+ }else if(t==='cards')a.innerHTML=items.map((v,i)=>'<details><summary>'+esc(v)+'</summary>'+esc(s.backs[i])+'</details>').join('')
+ else if(t==='cover')a.innerHTML='<section><strong>'+esc(s.label)+'</strong><p>'+esc(s.meta)+'</p></section>'
+ else a.innerHTML=items.slice(0,t==='steps'?r.step:items.length).map(v=>'<section>'+esc(v)+'</section>').join('')
+}
+function error(e){$('net').textContent='操作失敗，請確認權限、教室代碼或連線。';console.error(e)}
+function valid(s,v){
+ const a=v?.values
+ return Array.isArray(a)&&a.length&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&s.items?.[i]!=null)&&(s.type==='sort'?a.length===s.items.length:s.type==='multi'||a.length===1)
+}
+function correct(s,v){return !!s.answer&&valid(s,v)&&JSON.stringify(s.type==='multi'?[...v.values].sort((a,b)=>a-b):v.values)===JSON.stringify(s.answer)}
+function calculate(d){
+ const groups=Object.fromEntries([...'ABCDEF'].map(k=>[k,0])),points={...groups},users=d.users||{},slides=d.course.slides
+ Object.values(users).forEach(u=>groups[u.team]++)
+ slides.forEach((s,i)=>{for(let [k,v] of Object.entries(d.answers?.['p'+i]||{}))if(users[k]&&correct(s,v))points[users[k].team]++})
+ let votes=Object.values(d.answers?.['p'+d.view.page]||{}).filter(v=>valid(d.view.slide,v)),s=slides[d.view.page]
+ const scores=Object.keys(groups).filter(g=>groups[g]).map(g=>[g,+(points[g]/groups[g]).toFixed(2)]).sort((a,b)=>b[1]-a[1])
+ return {groups,members:Object.keys(users).length,submitted:votes.length,counts:(s.items||[]).map((_,i)=>votes.filter(v=>v.values.includes(i)).length),correct:votes.filter(v=>correct(s,v)).length,scores}
+}
+function paint(){
+ if(!state)return
+ const v=state,z=host?calculate(root):summary
+ r={...v,slide:host?spec.slides[v.page]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:Object.values(board).reverse().slice(0,60),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
+ if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,Object.values(root.boards?.[g]||{}).reverse().slice(0,60)]))})
+ draw()
+ $('ranks').textContent=v.show&&v.scores?.length?'累計平均答對題數　'+v.scores.map(([g,n])=>g+' 組 '+n).join('　·　'):''
+}
+async function control(cmd,to){
+ if(!root||!online)return
+ const v=state,s=spec.slides[v.page],now=(Date.now()+offset)/1000
+ let j=v.page,next={...v}
+ if(cmd==='next'){if(s.type==='steps'&&v.step<s.items.length)next.step++;else j++}
+ if(cmd==='prev'){if(v.step)next.step--;else j--}
+ if(cmd==='jump')j=to
+ if(!spec.slides[j])return
+ if(j!==v.page)next=view(spec,j,0,v.round+1)
+ if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
+ if(cmd==='reset'){next.left=s.seconds;next.until=0}
+ if(cmd==='clear'){
+ if(!confirm('清除本頁所有答案？'))return
+ await update(loc(),{view:view(spec,j,0,v.round+1),['answers/p'+j]:null});return
+ }
+ if(cmd==='reveal'){
+ if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until}
+ else{
+ await update(loc('view'),{show:true,closing:true})
+ const closed=(await get(loc())).val(),{counts,correct,scores}=calculate(closed),{note,...slide}=s
+ next={...v,show:true,slide,counts,correct,scores}
+ }
+ }
+ await set(loc('view'),next)
+}
+function cmd(c,to){control(c,to).catch(error)}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c))
+$('titles').onchange=e=>cmd('jump',+e.target.value)
+if(host||screenMode)window.onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}
+async function api(d){
+ if(!online)return false
+ try{await set(loc('answers/p'+d.page+'/'+uid),{values:d.v,round:d.round});return true}catch(e){error(e);return false}
+}
+$('join').onclick=async()=>{
+ let name=$('name').value.trim(),team=auto?'ABCDEF'[crypto.getRandomValues(new Uint32Array(1))[0]%auto]:$('team').value
+ if(!name||!online)return
+ try{await set(loc('users/'+uid),{name,team})}catch(e){error(e)}
+}
+$('send').onclick=async()=>{const text=$('text').value.trim();if(online&&text&&user)try{await push(loc('boards/'+user.team),{by:user.name,text,page:r.page+1});$('text').value=''}catch(e){error(e)}}
+$('deliver').onclick=async()=>{const text=$('message').value.trim(),g=$('dest').value;if(!text||!online)return
+ try{const changes={};for(let team of g==='全部'?'ABCDEF':g)changes['boards/'+team+'/'+push(loc('boards/'+team)).key]={by:'講師',text,page:r.page+1};await update(loc(),changes);$('message').value=''}catch(e){error(e)}}
+$('pair').onclick=()=>{let v=$('private');v.hidden=!v.hidden;v.innerHTML=v.hidden?'':'<section>講師手機請先在首頁登入同一帳號，再開啟遙控器。<br>'+qr(url('host'))+'</section>'}
+$('end').onclick=async()=>{if(online&&confirm('永久刪除此教室所有作答與情報？請先匯出。')){await remove(loc());location.href='./'}}
+$('csv').onclick=()=>{
+ const rows=[['教室','組別','暱稱','頁碼','題目','答案順序（從 1 起算）','答對']]
+ for(let [k,u] of Object.entries(root.users||{}))spec.slides.forEach((s,i)=>{
+ if(!['single','multi','branch','chart','sort'].includes(s.type))return
+ const v=root.answers?.['p'+i]?.[k];rows.push([id,u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
+ })
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.download='EMS-'+id+'.csv';a.click()
+}
+function gone(){state=null;$('room').hidden=$('login').hidden=true;$('status').textContent='教室不存在或已關閉'}
+function listen(k,fn){return onValue(loc(k),snap=>fn(snap.val()),error)}
+async function start(){
+ if(!auth||!/^\d{6}$/.test(id)){location.replace('./');return}
+ uid=await login(!host)
+ if(host&&(!uid||auth.currentUser.isAnonymous)){location.replace('./?resume='+id);return}
+ $('code').textContent='教室 '+id;$('project').href=url('screen');$('edit').href='editor.html?room='+id
+ onValue(at('.info/connected'),s=>{online=!!s.val();$('net').textContent=online?'● 已連線':'重新連線中…'})
+ onValue(at('.info/serverTimeOffset'),s=>offset=s.val()||0)
+ if(host){
+ listen('',d=>{
+ if(!d)return gone()
+ root=d;spec=d.course;state=d.view
+ let {members,submitted}=calculate(d)
+ if(d.summary?.members!==members||d.summary?.submitted!==submitted)set(loc('summary'),{members,submitted}).catch(error)
+ if(!state.closing)paint()
+ else if(!r){$('room').hidden=false;$('commands').hidden=false;$('controls').hidden=false;$('net').textContent='前次收卷未完成，按重新開放後再收卷。';$('reveal').textContent='重新開放'}
+ })
+ }else{
+ if(student){
+ auto=(await get(loc('groups'))).val()
+ if(auto)$('team').parentElement.textContent='自動分組 · '+auto+' 組'
+ listen('users/'+uid,u=>{user=u;stopBoard?.();if(u)stopBoard=listen('boards/'+u.team,b=>{board=b||{};paint()});paint()})
+ }
+ listen('summary',z=>{summary=z||{};paint()})
+ listen('view',v=>{
+ if(!v)return gone()
+ if(v.closing){$('net').textContent='收卷中…';return}
+ $('net').textContent=online?'● 已連線':'重新連線中…'
+ state=v
+ if(student&&pageKey!==v.page){mine=null;pageKey=v.page;stopMine?.();stopMine=listen('answers/p'+v.page+'/'+uid,m=>{mine=m?.values;paint()})}
+ paint()
+ })
+ }
+ setInterval(()=>{if(state&&state.until){let n=Math.ceil(Math.max(0,state.until-(Date.now()+offset)/1000));$('timer').textContent=[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':')}},250)
+}
+start().catch(error)
+
+if(host)window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.id===id&&['next','prev','reset','play'].includes(e.data.c))cmd(e.data.c)})

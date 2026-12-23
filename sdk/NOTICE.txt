@@ -1,0 +1,1 @@
+Firebase JavaScript SDK 11.10.0, Copyright Google LLC. Apache 2.0. Source https://github.com/firebase/firebase-js-sdk . ES module imports changed to use the included local app.js.

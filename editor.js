@@ -1,0 +1,82 @@
+const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計'}
+let course,base,n=0,timer
+const clone=v=>JSON.parse(JSON.stringify(v))
+function validate(c){
+ if(!c?.name||!Array.isArray(c.slides)||!c.slides.length||c.slides.length>200)throw Error('請確認課程名稱及頁數（1 到 200）')
+ c.slides.forEach((s,i)=>{
+ let a=s.items,l=a?.length,fail=msg=>{throw Error('第 '+(i+1)+' 頁 · '+msg)}
+ if(!Object.hasOwn(types,s.type)||!s.title?.trim()||!Number.isInteger(s.seconds)||s.seconds<=0||s.seconds>86400)fail('請確認標題、類型及秒數')
+ if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
+ if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
+ if(['single','multi','sort'].includes(s.type)){
+ let v=s.answer
+ if(!Array.isArray(v)||!v.length||new Set(v).size!==v.length||v.some(k=>!Number.isInteger(k)||k<0||k>=l)||s.type==='sort'&&v.length!==l||s.type==='single'&&v.length!==1)fail('請確認答案編號及數量')
+ }
+ })
+}
+function update(){
+ try{localStorage.emsDraft=JSON.stringify(course);$('status').textContent='已存草稿'}catch{$('status').textContent='無法暫存，請匯出'}
+ $('duration').textContent=course.slides.length+' 頁　／　'+(course.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'
+ $('deck').children[n].textContent=(n+1)+' · '+course.slides[n].title
+ clearTimeout(timer)
+ try{validate(course);$('hint').textContent='';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
+ catch(e){$('hint').textContent=e.message+'，預覽暫停更新。'}
+}
+window.pageForPreview=()=>({...course,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
+function paint(){
+ $('name').value=course.name;$('deck').replaceChildren()
+ course.slides.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+' · '+v.title;b.className=n===i?'on':'';b.onclick=()=>{n=i;paint()};$('deck').append(b)})
+ $('deck').children[n].scrollIntoView({block:'nearest'})
+ let s=course.slides[n];$('page').textContent='編輯第 '+(n+1)+' 頁　／　'+types[s.type];$('form').replaceChildren()
+ function field(k,title,rows=0){
+ let l=document.createElement('label'),el=document.createElement(rows?'textarea':'input')
+ l.textContent=title;if(rows)el.rows=rows
+ if(k==='seconds')el.type='number'
+ el.value=k==='paths'?s.paths.map(p=>p.join('｜')).join('\n'):k==='answer'?s.answer.map(i=>i+1).join(','):Array.isArray(s[k])?s[k].join('\n'):s[k]??''
+ el.oninput=()=>{let v=el.value
+ s[k]=k==='seconds'?+v:k==='paths'?v.split('\n').map(p=>p.split('｜')):k==='answer'?v.split(/[,，、 ]+/).map(i=>+i-1):['items','backs'].includes(k)?v.split('\n'):v
+ if(k==='answer'&&s.type==='multi')s[k].sort((a,b)=>a-b)
+ update()}
+ l.append(el);$('form').append(l)
+ }
+ field('chapter','章節');field('title','主標題',2);field('sub','引導文字',2);field('seconds','計時秒數')
+ if(s.type==='cover'){field('label','英文標記');field('meta','課程資訊')}
+ if(s.items)field('items','內容或選項，每行一項',4)
+ if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
+ if(s.backs)field('backs','背面，每行對應一張卡',4)
+ if(s.paths)field('paths','每行一條分支，以全形「｜」分段',4)
+ if(s.type==='media')field('script','朗讀逐字稿',5)
+ field('note','講師筆記',3);update()
+}
+$('name').oninput=e=>{course.name=e.target.value;update()}
+function swap(j){let a=course.slides;if(!a[j])return;[a[j],a[n]]=[a[n],a[j]];n=j;paint()}
+$('up').onclick=()=>swap(n-1);$('down').onclick=()=>swap(n+1)
+function insert(s){course.slides.splice(++n,0,clone(s));paint()}
+$('copy').onclick=()=>insert(course.slides[n])
+$('add').onclick=()=>insert({...base.slides.find(s=>s.type===$('type').value),title:'新投影片',note:''})
+$('remove').onclick=()=>{if(course.slides.length>1&&confirm('刪除此頁？')){course.slides.splice(n,1);n=Math.max(0,n-1);paint()}}
+$('restore').onclick=()=>{if(confirm('以原始課程覆蓋草稿？')){course=clone(base);n=0;paint()}}
+$('importBtn').onclick=()=>$('file').click()
+$('file').onchange=async e=>{try{let c=JSON.parse(await e.target.files[0].text());validate(c);if(confirm('使用匯入課程取代草稿？')){course=c;n=0;paint()}}catch(e){alert(e.message)}e.target.value=''}
+$('download').onclick=()=>{try{validate(course);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(course,null,2)],{type:'application/json'}));a.download='course.json';a.click()}catch(e){alert(e.message)}}
+$('publish').hidden=!key
+$('publish').onclick=async()=>{try{validate(course);if(!confirm('將教材發布為新教室？原教室紀錄將保留。'))return
+ const {create}=await import('./cloud.js');location.href='live.html?mode=host&room='+await create(course,0)
+ }catch(e){alert(e.message)}}
+;(async()=>{
+ base=window.sample||await(await fetch('course.json')).json()
+ if(key)$('back').href='live.html?mode=host&room='+key
+ course=JSON.parse(localStorage.emsDraft||'null')
+ if(!course&&key){const {get,at,login}=await import('./cloud.js');await login();course=(await get(at('rooms/'+key+'/course'))).val()}
+ course??=clone(base);for(let k in types)$('type').add(new Option(types[k],k));paint()
+})()
+
+function htmlFor(c,preview=false){
+ return window.pack.replace('/*DATA*/',()=>JSON.stringify(c).replaceAll('<','\\u003c')).replace('/*MODE*/',preview?'true':'false')
+}
+if(window.pack){
+ $('back').hidden=true
+ let b=document.createElement('button');b.textContent='匯出離線簡報';b.className='hot'
+ b.onclick=()=>{try{validate(course);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([htmlFor({...course,id:course.id+'-'+Date.now()})],{type:'text/html'}));a.download='EMS-Class.html';a.click()}catch(e){alert(e.message)}}
+ $('download').after(b)
+}
