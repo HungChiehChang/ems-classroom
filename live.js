@@ -11,6 +11,8 @@ function draw(){
  $('brand').textContent=r.courseName+(active?'　／　'+r.user.join(' 組 · '):host?'　／　講師':'')
  $('status').textContent='已報到 '+r.members+' 人'+(vote?'　已答 '+r.submitted+' 人':'')
  if(student&&!active)return
+ $('timer').hidden=!host&&r.timer===false
+ $('visibility').textContent='計時器顯示　'+(r.timer===false?'關':'開')
  let left=Math.ceil(Math.max(0,r.until?r.until-r.now:r.left));$('timer').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':')
  $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode;$('compose').hidden=host;$('layout').className=host?'grid':''
  $('progress').max=r.total;$('progress').value=r.page+1
@@ -89,14 +91,15 @@ async function control(cmd,to){
  if(cmd==='jump')j=to
  if(!spec.slides[j])return
  if(j!==v.page)next=view(spec,j,0,v.round+1)
+ if(cmd==='visibility')next.timer=v.timer===false
  if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
  if(!confirm('清除本頁所有答案？'))return
- await update(loc(),{view:view(spec,j,0,v.round+1),['answers/p'+j]:null});return
+ await update(loc(),{view:{...view(spec,j,0,v.round+1),timer:v.timer!==false},['answers/p'+j]:null});return
  }
  if(cmd==='reveal'){
- if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until}
+ if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until,timer:v.timer!==false}
  else{
  await update(loc('view'),{show:true,closing:true})
  const closed=(await get(loc())).val(),{counts,correct,scores}=calculate(closed),{note,...slide}=s
@@ -122,7 +125,7 @@ $('send').onclick=async()=>{const text=$('text').value.trim();if(online&&text&&u
 $('deliver').onclick=async()=>{const text=$('message').value.trim(),g=$('dest').value;if(!text||!online)return
  try{const changes={};for(let team of g==='全部'?'ABCDEF':g)changes['boards/'+team+'/'+push(loc('boards/'+team)).key]={by:'講師',text,page:r.page+1};await update(loc(),changes);$('message').value=''}catch(e){error(e)}}
 $('pair').onclick=()=>{let v=$('private');v.hidden=!v.hidden;v.innerHTML=v.hidden?'':'<section>講師手機請先在首頁登入同一帳號，再開啟遙控器。<br>'+qr(url('host'))+'</section>'}
-$('end').onclick=async()=>{if(online&&confirm('永久刪除此教室所有作答與情報？請先匯出。')){await remove(loc());location.href='./'}}
+$('end').onclick=async()=>{if(online&&confirm('永久刪除此教室所有作答與情報？請先匯出。')){await remove(loc());localStorage.removeItem('ems31.run.'+uid+'.'+id);localStorage.myRooms=JSON.stringify(JSON.parse(localStorage.myRooms||'[]').filter(k=>k!==id));try{await remove(at('libraries/'+uid+'/runs/'+id))}catch{}location.href='./'}}
 $('csv').onclick=()=>{
  const rows=[['教室','組別','暱稱','頁碼','題目','答案順序（從 1 起算）','答對']]
  for(let [k,u] of Object.entries(root.users||{}))spec.slides.forEach((s,i)=>{

@@ -1,0 +1,46 @@
+import * as lib from './library.js'
+import {create} from './cloud.js'
+import {validate} from './validate.js'
+const $=id=>document.getElementById(id),date=t=>new Date(t).toLocaleString('zh-TW',{dateStyle:'short',timeStyle:'short'}),edit=id=>location.href='editor.html?book='+id
+let books=[]
+function node(p,tag,text){let e=document.createElement(tag);e.textContent=text;p.append(e);return e}
+function run(fn){return async e=>{try{if(e)e.currentTarget.disabled=true;await fn()}catch(err){$('msg').textContent=err.message;alert(err.message)}finally{if(e?.target)e.target.disabled=false}}}
+function button(p,t,fn){let b=node(p,'button',t);b.onclick=run(fn);return b}
+async function add(c){validate(c);edit((await lib.add(c)).id)}
+async function load(){
+ books=[...await lib.listCloud(),...lib.listLocal()].sort((a,b)=>b.updated-a.updated)
+ let cats=[...new Set(books.map(b=>JSON.parse(b.payload).category||'未分類'))]
+ $('category').replaceChildren(new Option('所有分類',''),...cats.map(x=>new Option(x,x)))
+ show()
+}
+function show(){
+ const list=$('books');list.replaceChildren()
+ for(const b of books){
+ let c=JSON.parse(b.payload),cat=c.category||'未分類',local=lib.isLocal(b.id)
+ if(($('category').value&&cat!==$('category').value)||!(c.name+' '+cat).toLowerCase().includes($('search').value.trim().toLowerCase()))continue
+ let row=node(list,'div','');row.className='book'
+ node(row,'small',(local?'本機':'雲端')+'　／　'+cat+'　·　v'+b.rev)
+ node(row,'h2',c.name);node(row,'p',c.slides.length+' 頁　'+ +(c.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘　·　'+date(b.updated))
+ let nav=node(row,'nav','')
+ button(nav,'開課',async()=>{if(!lib.uid)throw Error('請先回首頁登入講師帳號');let doc=JSON.parse((await lib.read(b.id)).payload);validate(doc);location.href='live.html?mode=host&room='+await create(doc,+$('groups').value)}).className='hot'
+ button(nav,'編輯',()=>edit(b.id))
+ button(nav,'重新命名',async()=>{let name=prompt('教材名稱',c.name)?.trim();if(name){await lib.write(b.id,{...c,name},b.rev,local);await load()}})
+ button(nav,'複製',async()=>{await lib.add({...c,name:c.name+'（副本）'});await load()})
+ if(local&&lib.online)button(nav,'存到雲端',async()=>{await lib.add(c,false);await load();$('msg').textContent='已另存雲端副本，原本機版仍保留。'})
+ if(b.history?.length){
+ let d=node(row,'details','');node(d,'summary','版本紀錄與還原')
+ for(let v of b.history){let past=JSON.parse(v.payload);button(d,date(v.updated)+' · '+past.name+' · 還原',async()=>{if(confirm('還原此版本並保留目前版本？')){await lib.write(b.id,past,b.rev,local);await load()}})}
+ }
+ }
+ if(!list.children.length)node(list,'p','沒有符合的教材，可新增空白教材或複製範本。')
+}
+for(let i=2;i<=6;i++)$('groups').add(new Option('自動分 '+i+' 組',i))
+$('search').oninput=$('category').onchange=show
+await lib.init()
+$('state').textContent=lib.online?'雲端已連線 · 教材依講師帳號分開儲存。':lib.uid?'雲端教材庫尚未連線。請確認 Firebase 新規則已發布。目前新增的教材僅存在本機。':'本機模式 · 登入講師帳號後可使用雲端教材。'
+$('blank').onclick=run(()=>add({id:crypto.randomUUID(),name:'未命名教材',slides:[{type:'cover',chapter:'開場',seconds:60,title:'新課程',sub:'',note:'',label:'EMS',meta:''}]}))
+$('sample').onclick=run(async()=>add(await(await fetch('course.json')).json()))
+$('draft').onclick=run(async()=>{if(!localStorage.emsDraft)throw Error('目前沒有編輯器草稿');await add(JSON.parse(localStorage.emsDraft))})
+$('upload').onclick=()=>$('file').click()
+$('file').onchange=run(async()=>{await add(JSON.parse(await $('file').files[0].text()))})
+await run(async()=>{await load();for(const v of await lib.runs()){const row=node($('runs'),'div','');row.className='book';node(row,'b',v.name+'　·　'+date(v.date)+'　');let a=node(row,'a','開啟 '+v.id);a.href='live.html?mode=host&room='+v.id}})()

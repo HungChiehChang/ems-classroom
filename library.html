@@ -1,0 +1,7 @@
+<!doctype html><html lang=zh-Hant-TW><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>我的教材｜EMS</title><link rel=stylesheet href=ui.css><link rel=stylesheet href=theme.css><link rel=stylesheet href=theme.css>
+<header><strong>EMS　／　我的教材</strong><a href="./">回首頁・登入</a></header>
+<main><small>TEACHING LIBRARY</small><h1>教材庫</h1><p id=state>正在連線…</p>
+<nav><button class=hot id=blank>＋ 空白教材</button><button id=sample>複製 EMS 範本</button><button id=draft>加入本機草稿</button><button id=upload>匯入 JSON</button><input id=file type=file accept=".json" hidden></nav>
+<section><div class=filters><input type=search placeholder="搜尋教材或分類" id=search><select id=category aria-label=分類></select><select id=groups aria-label=開課分組><option value=0>學員自行選組</option></select></div><p id=msg role=status></p><div id=books></div></section>
+<h2>歷史開課紀錄</h2><p>已開的教室保留當時教材。先前版本的教室可從首頁以代碼開啟。</p><div id=runs></div>
+</main><script src=firebase-config.js></script><script type=module src=books.js></script></html>

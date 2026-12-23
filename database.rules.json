@@ -74,6 +74,12 @@
           }
         }
       }
+    },
+    "libraries": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && root.child('teachers').child(auth.uid).val() === true",
+        ".write": "auth != null && auth.uid === $uid && root.child('teachers').child(auth.uid).val() === true"
+      }
     }
   }
 }

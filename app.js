@@ -27,7 +27,14 @@ if(!slides[i])return
 window.speechSynthesis?.cancel();n=i;s=slides[i];x=data[n]??={step:0,picks:[],order:(s.items||[]).map((_,i)=>i),votes:[]}
 reset();render();main.scrollTop=0;sync()
 }
+function setVisibility(){
+ const on=x.visible??s.timer??c.timer??true
+ $('#timer').hidden=$('#reset').hidden=!on
+ $('#visibleTimer').textContent='計時器　'+(on?'開':'關')
+}
+$('#visibleTimer').onclick=()=>{x.visible=$('#timer').hidden;setVisibility();save()}
 function render(){
+setVisibility()
 save()
 let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=list=>list.map(v=>'<div class=item>'+esc(v)+'</div>').join('')
 $('#chapter').textContent=pad(1+slides.slice(1,n+1).filter((v,i)=>v.chapter!==slides[i].chapter).length)+'　'+s.chapter
@@ -35,7 +42,7 @@ $('#count').textContent=pad(n+1)+' / '+pad(slides.length)
 $('#line').style.width=(n+1)/slides.length*100+'%'
 $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
-let title='<small>'+({join:'活動入口',media:'聆聽練習',single:'單選題',multi:'複選題',steps:'逐項揭露',branch:'情境決策',sort:'排序練習',cards:'線索翻牌',task:'限時任務',chart:'課堂投票'}[t]||'')+'　 /　'+fmt(s.seconds)+'</small><h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
+let title='<small>'+({join:'活動入口',media:'聆聽練習',single:'單選題',multi:'複選題',steps:'逐項揭露',branch:'情境決策',sort:'排序練習',cards:'線索翻牌',task:'限時任務',chart:'課堂投票'}[t]||'') +'</small><h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
 if(t==='cover'){
 main.innerHTML='<div class=hero><div><small>'+esc(s.label)+'</small><h1>'+esc(s.title).replaceAll('\n','<br>')+'</h1><p>'+esc(s.sub)+'</p><small>'+esc(s.meta)+'</small></div><svg viewBox="0 0 400 400" fill="none" stroke="#6798ba"><circle cx="200" cy="200" r="182" stroke-dasharray="1 7" stroke-width="6"/><circle cx="200" cy="200" r="145" opacity=".5"/><circle cx="200" cy="200" r="110" fill="#163e5e"/><path d="M15 200H385 M200 15V385" opacity=".32"/><path d="M28 200H100L123 173L153 240L190 90L224 292L255 174L277 200H372" stroke="#ff9446" stroke-width="9" stroke-linejoin="round"/><circle cx="372" cy="200" r="9" fill="white"/></svg></div>';return}
 if(t==='join'){

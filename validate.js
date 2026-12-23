@@ -1,0 +1,14 @@
+const types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計'}
+export function validate(c){
+ if(!c?.name||!Array.isArray(c.slides)||!c.slides.length||c.slides.length>200)throw Error('請確認課程名稱及頁數（1 到 200）')
+ c.slides.forEach((s,i)=>{
+ let a=s.items,l=a?.length,fail=msg=>{throw Error('第 '+(i+1)+' 頁 · '+msg)}
+ if(!Object.hasOwn(types,s.type)||!s.title?.trim()||!Number.isInteger(s.seconds)||s.seconds<=0||s.seconds>86400)fail('請確認標題、類型及秒數')
+ if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
+ if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
+ if(['single','multi','sort'].includes(s.type)){
+ let v=s.answer
+ if(!Array.isArray(v)||!v.length||new Set(v).size!==v.length||v.some(k=>!Number.isInteger(k)||k<0||k>=l)||s.type==='sort'&&v.length!==l||s.type==='single'&&v.length!==1)fail('請確認答案編號及數量')
+ }
+ })
+}

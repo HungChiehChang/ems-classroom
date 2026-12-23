@@ -1,5 +1,30 @@
 const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計'}
-let course,base,n=0,timer
+let course,base,n=0,timer,lib,record,saveTimer,saving=false,dirty=false,local=false
+const book=window.pack?null:new URLSearchParams(location.search).get('book')
+if(window.pack)$('lib').hidden=true
+const saved=()=>local?'本機':'雲端'
+function schedule(){
+ clearTimeout(saveTimer)
+ dirty=record.payload!==JSON.stringify(course)||saving
+ $('status').textContent=dirty?'等待儲存…':saved()+'已儲存'
+ if(dirty)saveTimer=setTimeout(flush,1200)
+}
+async function flush(){
+ if(!dirty||saving)return
+ saving=true
+ try{
+ validate(course);$('status').textContent='儲存中…'
+ record=await lib.write(book,course,record.rev,local)
+ dirty=record.payload!==JSON.stringify(course)
+ if(dirty)saveTimer=setTimeout(flush,100)
+ else $('status').textContent=saved()+'已儲存'
+ }catch(e){$('status').textContent='未儲存';$('hint').textContent=e.message+' · 請匯出備份'}
+ finally{saving=false}
+}
+window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}})
+$('cat').oninput=e=>{course.category=e.target.value;update()}
+$('defaultTimer').onclick=()=>{course.timer=course.timer===false;paint()}
+
 const clone=v=>JSON.parse(JSON.stringify(v))
 function validate(c){
  if(!c?.name||!Array.isArray(c.slides)||!c.slides.length||c.slides.length>200)throw Error('請確認課程名稱及頁數（1 到 200）')
@@ -15,7 +40,7 @@ function validate(c){
  })
 }
 function update(){
- try{localStorage.emsDraft=JSON.stringify(course);$('status').textContent='已存草稿'}catch{$('status').textContent='無法暫存，請匯出'}
+ if(book)schedule();else try{localStorage.emsDraft=JSON.stringify(course);$('status').textContent='已存草稿'}catch{$('status').textContent='無法暫存，請匯出'}
  $('duration').textContent=course.slides.length+' 頁　／　'+(course.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'
  $('deck').children[n].textContent=(n+1)+' · '+course.slides[n].title
  clearTimeout(timer)
@@ -24,6 +49,7 @@ function update(){
 }
 window.pageForPreview=()=>({...course,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
 function paint(){
+ $('cat').value=course.category||'';$('defaultTimer').textContent='計時器顯示　'+(course.timer===false?'關':'開')
  $('name').value=course.name;$('deck').replaceChildren()
  course.slides.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+' · '+v.title;b.className=n===i?'on':'';b.onclick=()=>{n=i;paint()};$('deck').append(b)})
  $('deck').children[n].scrollIntoView({block:'nearest'})
@@ -40,6 +66,11 @@ function paint(){
  l.append(el);$('form').append(l)
  }
  field('chapter','章節');field('title','主標題',2);field('sub','引導文字',2);field('seconds','計時秒數')
+ const select=document.createElement('select')
+ for(const [k,v] of [['auto','跟隨全課設定'],['on','開'],['off','關']])select.add(new Option(v,k))
+ select.value=s.timer==null?'auto':s.timer?'on':'off'
+ select.onchange=()=>{if(select.value==='auto')delete s.timer;else s.timer=select.value==='on';update()}
+ const label=document.createElement('label');label.textContent='本頁計時器顯示';label.append(select);$('form').append(label)
  if(s.type==='cover'){field('label','英文標記');field('meta','課程資訊')}
  if(s.items)field('items','內容或選項，每行一項',4)
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
@@ -66,7 +97,13 @@ $('publish').onclick=async()=>{try{validate(course);if(!confirm('將教材發布
 ;(async()=>{
  base=window.sample||await(await fetch('course.json')).json()
  if(key)$('back').href='live.html?mode=host&room='+key
- course=JSON.parse(localStorage.emsDraft||'null')
+ if(book){
+ try{
+ lib=await import('./library.js');await lib.init();record=await lib.read(book);local=lib.isLocal(book)
+ course=JSON.parse(record.payload);$('back').href='library.html';$('storage').textContent=saved()+'教材自動儲存。'
+ $('publish').hidden=!lib.uid
+ }catch(e){$('status').textContent=e.message;$('form').textContent='請回教材庫重新開啟。';return}
+ }else course=JSON.parse(localStorage.emsDraft||'null')
  if(!course&&key){const {get,at,login}=await import('./cloud.js');await login();course=(await get(at('rooms/'+key+'/course'))).val()}
  course??=clone(base);for(let k in types)$('type').add(new Option(types[k],k));paint()
 })()

@@ -1,7 +1,7 @@
-<!doctype html><html lang=zh-Hant-TW><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>EMS｜投影片編輯器</title><link rel=stylesheet href=ui.css>
-<header><strong>EMS　／　投影片編輯器</strong><nav><span id=status></span><button id=importBtn>匯入 JSON</button><input type=file hidden id=file accept=".json"><button id=download>匯出 JSON</button><button id=publish class=hot>發布到教室</button><a id=back href=./>返回</a></nav></header>
+<!doctype html><html lang=zh-Hant-TW><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>EMS｜投影片編輯器</title><link rel=stylesheet href=ui.css><link rel=stylesheet href=theme.css>
+<header><strong>EMS　／　投影片編輯器</strong><nav><a id=lib href=library.html>教材庫</a><span id=status></span><button id=importBtn>匯入 JSON</button><input type=file hidden id=file accept=".json"><button id=download>匯出 JSON</button><button id=publish class=hot>發布到教室</button><a id=back href=./>返回</a></nav></header>
 <main class=edit>
-<div class=sticky><small id=duration></small><label>課程名稱<input id=name></label><div id=deck class=stack></div><nav><button id=up>↑</button><button id=down>↓</button><button id=copy>複製</button><button id=remove>刪除</button></nav><label>新增頁面類型<select id=type></select></label><button class=hot id=add>＋ 插入投影片</button></div>
+<div class=sticky><small id=duration></small><label>課程名稱<input id=name></label><label>分類<input id=cat placeholder="例如 院前救護"></label><button id=defaultTimer>計時器顯示</button><div id=deck class=stack></div><nav><button id=up>↑</button><button id=down>↓</button><button id=copy>複製</button><button id=remove>刪除</button></nav><label>新增頁面類型<select id=type></select></label><button class=hot id=add>＋ 插入投影片</button></div>
 <div><small id=page></small><div id=form></div></div>
-<div class=sticky><small>互動預覽　／　可試按選項及揭露</small><iframe src="about:blank" id=preview title=投影片預覽></iframe><p id=hint></p><p>草稿儲存在此瀏覽器。匯出 JSON 可帶到另一台電腦。發布會另開新教室。從首頁可選擇草稿與分組方式。</p><button id=restore>載入原始範本</button></div>
+<div class=sticky><small>互動預覽　／　可試按選項及揭露</small><iframe src="about:blank" id=preview title=投影片預覽></iframe><p id=hint></p><p><span id=storage>草稿儲存在此瀏覽器。</span>匯出 JSON 可帶到另一台電腦。發布會另開新教室。從首頁可選擇草稿與分組方式。</p><button id=restore>載入原始範本</button></div>
 </main><script src=firebase-config.js></script><script src=editor.js></script></html>
