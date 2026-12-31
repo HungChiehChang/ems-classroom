@@ -47,8 +47,9 @@ function update(){
  try{validate(course);$('hint').textContent='';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
  catch(e){$('hint').textContent=e.message+'，預覽暫停更新。'}
 }
-window.pageForPreview=()=>({...course,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
+window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.preferences(),id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
 function paint(){
+ EMSLook.controls($('design'),course.appearance||EMSLook.preferences(),v=>{course.appearance=v;update()})
  $('cat').value=course.category||'';$('defaultTimer').textContent='計時器顯示　'+(course.timer===false?'關':'開')
  $('name').value=course.name;$('deck').replaceChildren()
  course.slides.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+' · '+v.title;b.className=n===i?'on':'';b.onclick=()=>{n=i;paint()};$('deck').append(b)})
@@ -114,6 +115,6 @@ function htmlFor(c,preview=false){
 if(window.pack){
  $('back').hidden=true
  let b=document.createElement('button');b.textContent='匯出離線簡報';b.className='hot'
- b.onclick=()=>{try{validate(course);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([htmlFor({...course,id:course.id+'-'+Date.now()})],{type:'text/html'}));a.download='EMS-Class.html';a.click()}catch(e){alert(e.message)}}
+ b.onclick=()=>{try{validate(course);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([htmlFor({...course,appearance:course.appearance||EMSLook.preferences(),id:course.id+'-'+Date.now()})],{type:'text/html'}));a.download='EMS-Class.html';a.click()}catch(e){alert(e.message)}}
  $('download').after(b)
 }

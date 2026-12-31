@@ -10,9 +10,10 @@ export async function login(anon=false){
 }
 export function view(course,page=0,step=0,round=0){
  let {note,answer,why,paths,...slide}=course.slides[page]
- return {timer:slide.timer??course.timer??true,page,step,round,show:false,left:slide.seconds,until:0,slide,total:course.slides.length,courseName:course.name}
+ return {appearance:course.appearance||EMSLook.original(),timer:slide.timer??course.timer??true,page,step,round,show:false,left:slide.seconds,until:0,slide,total:course.slides.length,courseName:course.name}
 }
 export async function create(course,groups){
+ if(course&&!course.appearance)course={...course,appearance:EMSLook.preferences()}
  if(!course?.slides?.length||JSON.stringify(course).length>700000)throw Error('請選擇有效課程')
  const uid=await login(),id=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)
  await set(at('rooms/'+id),{owner:uid,course,groups,view:view(course),created:Date.now()})

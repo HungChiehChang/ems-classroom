@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),pad=n=>String(n).padStart(2,'0'),fmt=n=>pad(Math.floor(n/60))+':'+pad(n%60)
 ;(async()=>{
 const preview=window.parent!==window&&location.search.includes("preview"),c=preview?parent.pageForPreview():window.embedded||await(await fetch('course.json')).json(),slides=c.slides,student=new URLSearchParams(location.search).has('student'),key=c.id+(student?'S':'T'),main=$('main'),dlg=$('dialog')
+EMSLook.apply(c.appearance||EMSLook.preferences())
 let data={},n=0,s,x,popup,end=0,left=0,drag,url=c.studentUrl||(/^https?:/.test(location.protocol)?new URL('?student=1',location.href).href:''),media={}
 try{data=JSON.parse(localStorage.getItem(key))||{};n=slides[data.page]?data.page:0}catch{}
 const save=()=>{if(preview||window.samplePreview)return;data.page=n;try{localStorage.setItem(key,JSON.stringify(data))}catch{}}

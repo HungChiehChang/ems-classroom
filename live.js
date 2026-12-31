@@ -24,6 +24,7 @@ function draw(){
  }
  let tag=[r.id,r.page,r.round,r.step,r.show,JSON.stringify(r.mine)].join('/')
  if(tag===last)return
+ EMSLook.apply(r.appearance)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
  $('titles').innerHTML=r.titles.map((v,i)=>'<option value='+i+'>'+(i+1)+' · '+esc(v)+'</option>').join('');$('titles').value=r.page
