@@ -24,17 +24,17 @@ function apply(theme){
  bar.textContent=foot;bar.classList.toggle("long",foot.length>30);bar.classList.toggle('official',foot===defaultText)
  bar.hidden=!foot
 }
-async function resize(file){
+async function resize(file,budget=285000){
  if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('請選擇 JPG、PNG 或 WebP 圖片。')
  const img=new Image(),url=URL.createObjectURL(file)
  try{img.src=url;await img.decode()
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
- for(const [limit,quality] of [[1600,.83],[1366,.72],[1152,.62],[960,.5],[720,.42]]){
+ for(const [limit,quality] of [[1600,.83],[1366,.72],[1152,.62],[960,.5],[720,.42],[560,.42],[420,.4]]){
   const factor=Math.min(1,limit/Math.max(img.naturalWidth,img.naturalHeight))
   canvas.width=Math.max(1,Math.round(factor*img.naturalWidth));canvas.height=Math.max(1,Math.round(factor*img.naturalHeight))
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
   const data=canvas.toDataURL('image/jpeg',quality)
-  if(data.length<285000)return data
+  if(data.length<budget)return data
  }
  throw Error('圖片仍過大，請改用較小的圖片。')
  }finally{URL.revokeObjectURL(url)}
@@ -73,6 +73,22 @@ if(home){
  modal.showModal()
  }
 }
-window.EMSLook={apply,preferences,controls,original}
+function picture(s){
+ if(typeof s.picture!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.picture))return
+ const img=new Image()
+ img.src=s.picture;img.alt=s.caption||'本頁配圖';img.className='slidePicture'
+ img.tabIndex=0;img.title='點選放大'
+ img.onclick=()=>{
+ const d=document.createElement('dialog')
+ d.className='zoomPicture'
+ const copy=new Image();copy.src=img.src;copy.alt=img.alt
+ const close=document.createElement('button');close.textContent='關閉 ×'
+ d.append(copy,close);(document.fullscreenElement||document.body).append(d)
+ d.onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal()
+ }
+ img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();img.click()}}
+ return img
+}
+window.EMSLook={resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()

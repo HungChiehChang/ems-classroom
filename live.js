@@ -11,8 +11,8 @@ function draw(){
  $('brand').textContent=r.courseName+(active?'　／　'+r.user.join(' 組 · '):host?'　／　講師':'')
  $('status').textContent='已報到 '+r.members+' 人'+(vote?'　已答 '+r.submitted+' 人':'')
  if(student&&!active)return
- $('timer').hidden=!host&&r.timer===false
- $('visibility').textContent='計時器顯示　'+(r.timer===false?'關':'開')
+ $('timer').hidden=r.timer===false
+ $('visibility').textContent=r.timer===false?'顯示計時器':'隱藏計時器'
  let left=Math.ceil(Math.max(0,r.until?r.until-r.now:r.left));$('timer').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':')
  $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode;$('compose').hidden=host;$('layout').className=host?'grid':''
  $('progress').max=r.total;$('progress').value=r.page+1
@@ -32,6 +32,9 @@ function draw(){
  $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
  }
  $('chapter').textContent=(r.page+1)+' / '+r.total+'　　'+s.chapter
+ document.querySelector('#layout .slidePicture')?.remove()
+ const pic=EMSLook.picture(s)
+ if(pic)$('chapter').before(pic)
  $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='steps'?'跟著講師逐項討論。':t==='sort'?'在手機上點選項目上移一格。':s.sub
  let a=$('activity');a.innerHTML='';$('results').innerHTML=''
  draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]

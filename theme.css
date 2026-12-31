@@ -99,3 +99,17 @@ body:not(:has(article)) .edit details.looks{box-shadow:none;padding:10px 14px;ma
 .edit details.looks summary{color:#343599}
 body:not(:has(article)) header.homebar{justify-content:flex-end}
 .homeTitle{font-size:clamp(22px,3.1vw,40px);line-height:1.2;color:#1c3265;letter-spacing:-.035em;text-wrap:balance;margin:1em 0}
+
+.pageArt{border:1px solid #cfdef3;border-radius:12px;padding:12px;margin:12px 0;background:#f6faff}
+.pageArt nav{margin:8px 0}.pageArt small{letter-spacing:0;color:#416080}
+.slidePicture{display:block;width:100%;max-height:34cqw;object-fit:contain;border-radius:1cqw;cursor:zoom-in}
+.withPicture{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2cqw;align-items:center}
+.withPicture h1{font-size:3.3cqw}
+#layout .slidePicture{float:right;width:39%;margin:0 0 1em 2%;max-height:46vh}
+dialog.zoomPicture{width:fit-content;max-width:98vw;max-height:98vh;padding:6px;background:#102346;border:none}
+.zoomPicture img{display:block;max-width:94vw;max-height:86vh;object-fit:contain}
+.zoomPicture::backdrop{background:#081426ee}
+@media(max-width:700px) and (orientation:portrait){
+.withPicture{display:flex;flex-direction:column-reverse;align-items:stretch}
+.withPicture h1{font-size:27px}
+.slidePicture,#layout .slidePicture{float:none;width:100%;max-height:32vh;margin:0 auto 12px}}

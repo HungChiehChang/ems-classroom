@@ -31,10 +31,20 @@ reset();render();main.scrollTop=0;sync()
 function setVisibility(){
  const on=x.visible??s.timer??c.timer??true
  $('#timer').hidden=$('#reset').hidden=!on
- $('#visibleTimer').textContent='計時器　'+(on?'開':'關')
+ $('#visibleTimer').hidden=!on;$('#visibleTimer').textContent='隱藏計時器'
 }
 $('#visibleTimer').onclick=()=>{x.visible=$('#timer').hidden;setVisibility();save()}
 function render(){
+ renderContent()
+ const img=EMSLook.picture(s)
+ if(!img)return
+ if(s.type==='cover')main.querySelector('.hero svg').replaceWith(img)
+ else{
+ const wrap=document.createElement('div'),words=document.createElement('div')
+ wrap.className='withPicture';words.append(...main.childNodes);wrap.append(words,img);main.append(wrap)
+ }
+}
+function renderContent(){
 setVisibility()
 save()
 let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=list=>list.map(v=>'<div class=item>'+esc(v)+'</div>').join('')
@@ -81,7 +91,8 @@ ins.forEach(i=>i.oninput=update);update()}
 }
 function advance(){if(s.type==='steps'&&x.step<s.items.length){x.step++;render()}else if(n<slides.length-1)go(n+1);else menu()}
 function back(){if(s.type==='steps'&&x.step){x.step--;render()}else go(n-1)}
-function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fresh>重開新梯次</button><p>方向鍵／空白鍵翻頁　T 計時　R 重設　F 全螢幕　M 目錄</p>'+slides.map((v,i)=>'<button class="entry '+(n===i?'hot':'')+'">'+pad(i+1)+'　'+fmt(v.seconds)+'　'+esc(v.title)+'</button>').join('');dlg.showModal();$('#close').onclick=()=>dlg.close();$('#fresh').onclick=()=>{if(confirm('清除此裝置本課程的作答與進度？')){data={};dlg.close();go(0)}};dlg.querySelectorAll('.entry').forEach((b,i)=>b.onclick=()=>{dlg.close();go(i)})}
+function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fresh>重開新梯次</button><p>方向鍵／空白鍵翻頁　T 計時　R 重設　F 全螢幕　M 目錄</p>'+slides.map((v,i)=>'<button class="entry '+(n===i?'hot':'')+'">'+pad(i+1)+'　'+fmt(v.seconds)+'　'+esc(v.title)+'</button>').join('');if($('#timer').hidden){const b=document.createElement('button');b.textContent='顯示計時器';b.onclick=()=>{x.visible=true;setVisibility();save();dlg.close()};$('#close').after(b)}
+ dlg.showModal();$('#close').onclick=()=>dlg.close();$('#fresh').onclick=()=>{if(confirm('清除此裝置本課程的作答與進度？')){data={};dlg.close();go(0)}};dlg.querySelectorAll('.entry').forEach((b,i)=>b.onclick=()=>{dlg.close();go(i)})}
 $('#menu').onclick=menu;$('#next').onclick=advance;$('#prev').onclick=back
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
 function keys(e){if(dlg.open||e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;let fn=({ArrowRight:advance,ArrowDown:advance,PageDown:advance,' ':advance,ArrowLeft:back,ArrowUp:back,PageUp:back,t:play,r:reset,m:menu,f:()=>$('#full').click(),Home:()=>go(0),End:()=>go(slides.length-1)})[e.key];if(fn){e.preventDefault();if(!e.repeat)fn()}}

@@ -72,6 +72,25 @@ function paint(){
  select.value=s.timer==null?'auto':s.timer?'on':'off'
  select.onchange=()=>{if(select.value==='auto')delete s.timer;else s.timer=select.value==='on';update()}
  const label=document.createElement('label');label.textContent='本頁計時器顯示';label.append(select);$('form').append(label)
+ const mediaBox=document.createElement('div')
+ mediaBox.className='pageArt'
+ mediaBox.innerHTML='<b>本頁圖片</b><input hidden type=file accept="image/jpeg,image/png,image/webp"><nav><button type=button class=uploadArt></button><button type=button class=removeArt>移除圖片</button></nav><small role=status>JPG、PNG、WebP，請先移除個資。</small>'
+ const picker=mediaBox.querySelector('input'),add=mediaBox.querySelector('.uploadArt'),remove=mediaBox.querySelector('.removeArt'),msg=mediaBox.querySelector('small')
+ add.textContent=s.picture?'更換圖片':'上傳圖片';remove.hidden=!s.picture
+ add.onclick=()=>picker.click()
+ remove.onclick=()=>{delete s.picture;delete s.caption;paint()}
+ picker.onchange=async()=>{
+ if(!picker.files.length)return
+ add.disabled=true;msg.textContent='正在壓縮圖片…'
+ try{
+ const room=700000-JSON.stringify({...course,appearance:course.appearance||EMSLook.preferences()}).length+(s.picture?.length||0)-1500
+ if(room<12000)throw Error('教材空間不足，請移除部分圖片或拆分教材。')
+ const src=await EMSLook.resize(picker.files[0],Math.min(room,100000))
+ if(mediaBox.isConnected){s.picture=src;paint()}
+ }catch(e){msg.textContent=e.message}finally{picker.value='';add.disabled=false}
+ }
+ $('form').append(mediaBox)
+ if(s.picture)field('caption','圖片替代文字')
  if(s.type==='cover'){field('label','英文標記');field('meta','課程資訊')}
  if(s.items)field('items','內容或選項，每行一項',4)
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
