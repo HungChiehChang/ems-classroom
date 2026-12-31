@@ -1,4 +1,5 @@
-import {auth,login,create,signInWithEmailAndPassword,signOut} from './cloud.js'
+import {listLocal} from './library.js'
+import {at,get,onValue,auth,login,create,signInWithEmailAndPassword,signOut} from './cloud.js'
 const $=s=>document.getElementById(s)
 const ready=()=>{if(auth)return true;$('notice').textContent='尚未連接 Firebase，請洽管理員。';return false}
 function openRoom(id,mode){if(ready()&&/^\d{6}$/.test(id))location.href='live.html?room='+id+'&mode='+mode}
@@ -6,17 +7,80 @@ $('enter').onsubmit=e=>{e.preventDefault();openRoom($('code').value,'student')}
 $('resume').onclick=()=>openRoom($('existing').value,'host')
 $('auth').onsubmit=async e=>{e.preventDefault();if(ready())try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);location.reload()}catch{$('info').textContent='登入失敗，請確認講師帳號與 Firebase 設定。'}}
 $('logout').onclick=async()=>{await signOut(auth);location.reload()}
-$('create').onclick=async e=>{e.target.disabled=true;try{
- const c=!$('tools').hidden&&$('source').selectedIndex?JSON.parse(localStorage.emsDraft||'null'):await(await fetch('course.json')).json()
- if(!c)throw Error('請先建立草稿');if($('source').selectedIndex)validate(c)
- openRoom(await create(c,+$('teams').value),'host')
-}catch(err){$('info').textContent='開課失敗，請檢查講師 UID、資料庫規則與教材。'+err.message;e.target.disabled=false}}
+const source=$('source'),hint=$('sourceStatus')
+let owner='',stopBooks,cloud=[],pending=false,failed=false,chosen=false
+source.onchange=()=>{chosen=true;hint.textContent=''}
+function options(){
+ const previous=source.value
+ source.replaceChildren()
+ const group=(label,rows,prefix)=>{
+ const g=document.createElement('optgroup');g.label=label
+ for(const b of rows.sort((a,b)=>b.updated-a.updated)){
+ if(b.name&&/^[a-f0-9-]+$/.test(b.id))g.append(new Option(b.name,prefix+b.id))
+ }
+ if(g.children.length)source.append(g)
+ }
+ if(owner){
+ group('我的教材 · 雲端',cloud,'cloud:')
+ group('我的教材 · 本機',listLocal(),'local:')
+ }
+ const other=document.createElement('optgroup');other.label='其他來源'
+ other.append(new Option('預設課程','sample'))
+ if(owner){
+ const draft=new Option('編輯器草稿','draft')
+ draft.disabled=!localStorage.emsDraft;other.append(draft)
+ }
+ source.append(other)
+ hint.textContent=pending?'正在讀取我的教材…':failed?'雲端教材載入失敗，請重新整理。':''
+ if(chosen){
+ source.value=previous
+ if(!source.selectedOptions.length||source.selectedOptions[0].disabled){
+ source.selectedIndex=-1
+ hint.textContent='所選教材已無法使用，請重新選擇。'
+ }
+ }
+}
+function connectBooks(uid){
+ stopBooks?.();owner=uid;cloud=[];chosen=false;pending=!!uid;failed=false
+ options()
+ if(!uid)return
+ stopBooks=onValue(at('libraries/'+uid+'/books'),snap=>{
+ if(owner!==uid)return
+ cloud=Object.values(snap.val()||{}).filter(Boolean).map(({id,name,updated})=>({id,name,updated}))
+ pending=false;options();chosen=true
+ },()=>{if(owner===uid){cloud=[];pending=false;failed=true;options()}})
+}
+window.addEventListener('storage',e=>{if(owner&&(!e.key||e.key==='emsDraft'||e.key.startsWith('ems31.book.')))options()})
+window.addEventListener('pageshow',e=>{if(owner&&e.persisted)options()})
+$('create').onclick=async e=>{
+ const key=source.value,uid=owner,groups=+$('teams').value
+ e.target.disabled=true
+ try{
+ if(!key||source.selectedOptions[0]?.disabled)throw Error('請先選擇教材。')
+ let c
+ if(key==='sample')c=await(await fetch('course.json')).json()
+ else{
+ if(!uid||auth.currentUser?.uid!==uid)throw Error('請重新登入講師帳號。')
+ if(key==='draft')c=JSON.parse(localStorage.emsDraft||'null')
+ else{
+ const [kind,id]=key.split(':')
+ if(!/^[a-f0-9-]+$/.test(id))throw Error('教材編號錯誤。')
+ const b=kind==='cloud'?(await get(at('libraries/'+uid+'/books/'+id))).val():listLocal().find(x=>x.id===id)
+ if(!b)throw Error('找不到教材，請重新選擇。')
+ c=JSON.parse(b.payload)
+ }
+ }
+ if(!c)throw Error('請先建立草稿。')
+ if(uid!==owner||uid&&auth.currentUser?.uid!==uid)throw Error('登入狀態已變更，請重試。')
+ validate(c)
+ openRoom(await create(c,groups),'host')
+ }catch(err){$('info').textContent='開課失敗，'+err.message;e.target.disabled=false}
+}
 if(ready()){
  const {watch}=await import('./access.js')
  watch(ok=>{
  $('tools').hidden=$('offline').hidden=!ok
- $('source').options[1].hidden=$('source').options[1].disabled=!ok
- if(!ok)$('source').selectedIndex=0
+ connectBooks(ok?auth.currentUser.uid:'')
  if(!auth.currentUser||auth.currentUser.isAnonymous){$('teacher').hidden=true;$('auth').hidden=false;$('history').replaceChildren()}
  })
  await login()

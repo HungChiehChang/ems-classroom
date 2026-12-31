@@ -156,3 +156,9 @@ article footer #prev{margin-left:auto}
 body:not(:has(article)) button.eraseBook{color:#a41d35;background:#fff;border-color:#eac4cc}
 body:not(:has(article)) button.eraseBook:hover{background:#ffedf0}
 #layout #chapter:empty{display:none}
+.homebar .liveBrand{margin-right:auto;font:800 clamp(16px,1.55vw,23px)/1.25 system-ui,sans-serif;letter-spacing:.075em}
+.homebar #tools{flex-wrap:wrap}
+main:has(#source) .grid>section{min-width:0}
+#source{max-width:100%;text-overflow:ellipsis;cursor:pointer}
+#sourceStatus{font-size:.85em;color:#536480}
+@media(max-width:720px){.homebar #tools{width:100%;justify-content:flex-start}.homebar .liveBrand{letter-spacing:.03em}}
