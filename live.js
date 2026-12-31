@@ -99,14 +99,14 @@ function draw(){
  }
  let tag=[r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(isWall(s))wallUI();return}
- EMSLook.apply(r.appearance)
+ EMSLook.apply(r.appearance,r.page+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
  $('titles').innerHTML=r.titles.map((v,i)=>'<option value='+i+'>'+(i+1)+' · '+esc(v)+'</option>').join('');$('titles').value=r.page
  $('note').hidden=false;$('note').textContent='講師筆記　'+s.note
  $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
  }
- $('chapter').textContent=(r.page+1)+' / '+r.total+'　　'+s.chapter
+ $('chapter').textContent=s.chapter
  document.querySelector('#layout .slidePicture')?.remove()
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)

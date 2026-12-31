@@ -49,7 +49,9 @@ setVisibility()
 save()
 let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=list=>list.map(v=>'<div class=item>'+esc(v)+'</div>').join('')
 $('#chapter').textContent=pad(1+slides.slice(1,n+1).filter((v,i)=>v.chapter!==slides[i].chapter).length)+'　'+s.chapter
-$('#count').textContent=pad(n+1)+' / '+pad(slides.length)
+$('#count').hidden=true
+const sample=preview||window.samplePreview
+EMSLook.apply(c.appearance||EMSLook.preferences(),sample?c.previewPage:n+1,sample?c.previewTotal:slides.length,c.modified)
 $('#line').style.width=(n+1)/slides.length*100+'%'
 $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'

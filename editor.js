@@ -43,7 +43,11 @@ function validate(c){
  }
  })
 }
+let previous
 function update(){
+ const content=JSON.stringify(course)
+ if(previous&&previous!==content)course.modified=EMSLook.today()
+ previous=JSON.stringify(course)
  if(book)schedule();else try{localStorage.emsDraft=JSON.stringify(course);$('status').textContent='已存草稿'}catch{$('status').textContent='無法暫存，請匯出'}
  $('duration').textContent=course.slides.length+' 頁　／　'+(course.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'
  $('deck').children[n].textContent=(n+1)+' · '+course.slides[n].title
@@ -51,7 +55,7 @@ function update(){
  try{validate(course);$('hint').textContent='';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
  catch(e){$('hint').textContent=e.message+'，預覽暫停更新。'}
 }
-window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.preferences(),id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
+window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.preferences(),previewPage:n+1,previewTotal:course.slides.length,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
 function paint(){
  EMSLook.controls($('design'),course.appearance||EMSLook.preferences(),v=>{course.appearance=v;update()})
  $('cat').value=course.category||'';$('defaultTimer').textContent='計時器顯示　'+(course.timer===false?'關':'開')
@@ -124,7 +128,7 @@ $('add').onclick=()=>{
 $('remove').onclick=()=>{if(course.slides.length>1&&confirm('刪除此頁？')){course.slides.splice(n,1);n=Math.max(0,n-1);paint()}}
 $('restore').onclick=()=>{if(confirm('以原始課程覆蓋草稿？')){course=clone(base);n=0;paint()}}
 $('importBtn').onclick=()=>$('file').click()
-$('file').onchange=async e=>{try{let c=JSON.parse(await e.target.files[0].text());validate(c);if(confirm('使用匯入課程取代草稿？')){course=c;n=0;paint()}}catch(e){alert(e.message)}e.target.value=''}
+$('file').onchange=async e=>{try{let c=JSON.parse(await e.target.files[0].text());validate(c);if(confirm('使用匯入課程取代草稿？')){course=c;previous=null;n=0;paint()}}catch(e){alert(e.message)}e.target.value=''}
 $('download').onclick=()=>{try{validate(course);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(course,null,2)],{type:'application/json'}));a.download='course.json';a.click()}catch(e){alert(e.message)}}
 $('publish').hidden=!key
 $('publish').onclick=async()=>{try{validate(course);if(!confirm('將教材發布為新教室？原教室紀錄將保留。'))return

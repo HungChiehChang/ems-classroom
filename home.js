@@ -1,17 +1,24 @@
 import {auth,login,create,signInWithEmailAndPassword,signOut} from './cloud.js'
 const $=s=>document.getElementById(s)
-const ready=()=>{if(auth)return true;$('notice').textContent='尚未連接 Firebase，請先使用「部署設定」。單機授課與教材編輯可直接使用。';return false}
+const ready=()=>{if(auth)return true;$('notice').textContent='尚未連接 Firebase，請洽管理員。';return false}
 function openRoom(id,mode){if(ready()&&/^\d{6}$/.test(id))location.href='live.html?room='+id+'&mode='+mode}
 $('enter').onsubmit=e=>{e.preventDefault();openRoom($('code').value,'student')}
 $('resume').onclick=()=>openRoom($('existing').value,'host')
 $('auth').onsubmit=async e=>{e.preventDefault();if(ready())try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);location.reload()}catch{$('info').textContent='登入失敗，請確認講師帳號與 Firebase 設定。'}}
 $('logout').onclick=async()=>{await signOut(auth);location.reload()}
 $('create').onclick=async e=>{e.target.disabled=true;try{
- const c=$('source').selectedIndex?JSON.parse(localStorage.emsDraft||'null'):await(await fetch('course.json')).json()
+ const c=!$('tools').hidden&&$('source').selectedIndex?JSON.parse(localStorage.emsDraft||'null'):await(await fetch('course.json')).json()
  if(!c)throw Error('請先建立草稿');if($('source').selectedIndex)validate(c)
  openRoom(await create(c,+$('teams').value),'host')
 }catch(err){$('info').textContent='開課失敗，請檢查講師 UID、資料庫規則與教材。'+err.message;e.target.disabled=false}}
 if(ready()){
+ const {watch}=await import('./access.js')
+ watch(ok=>{
+ $('tools').hidden=$('offline').hidden=!ok
+ $('source').options[1].hidden=$('source').options[1].disabled=!ok
+ if(!ok)$('source').selectedIndex=0
+ if(!auth.currentUser||auth.currentUser.isAnonymous){$('teacher').hidden=true;$('auth').hidden=false;$('history').replaceChildren()}
+ })
  await login()
  if(auth.currentUser&&!auth.currentUser.isAnonymous){
  $('teacher').hidden=false;$('auth').hidden=true;$('user').textContent=auth.currentUser.email

@@ -86,7 +86,7 @@ body[data-design=ems]:not(:has(article))::before,body[data-design=ems] article{b
 article{position:relative}
 .signature{display:flex;align-items:center;justify-content:center;gap:.6em;position:fixed;inset:auto 0 0;height:8.1dvh;min-height:30px;padding:0 3%;background:#363595;color:#fff;z-index:5;text-align:center;overflow-wrap:anywhere;font:600 clamp(12px,2.15vh,24px)/1.2 system-ui,sans-serif}
 article .signature{position:absolute;height:8.1%;min-height:0;font-size:1.55cqw}
-.signature.official::before{content:"";height:2em;width:2em;flex:none;border-radius:50%;background:var(--seal) 40.42% 93.22%/3640% auto no-repeat}
+.signature.official .footCredit::before{content:"";height:2em;width:2em;flex:none;border-radius:50%;background:var(--seal) 40.42% 93.22%/3640% auto no-repeat}
 @media(max-aspect-ratio:5/4){article .signature{font-size:clamp(12px,3.4vw,18px)}}
 .signature.long{font-size:clamp(10px,1.6vh,19px)}
 article .signature.long{font-size:1.2cqw}
@@ -131,3 +131,10 @@ dialog.zoomPicture{width:fit-content;max-width:98vw;max-height:98vh;padding:6px;
 article .wall{font-size:1.7cqw}
 article #wallForm{grid-template-columns:1fr auto;align-items:center}
 article #wallForm input{min-width:0}
+.footCredit{display:flex;align-items:center;justify-content:center;gap:.5em;max-width:58%}
+.footDate,.footPage{position:absolute;font:600 .88em/1.15 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+.footDate{left:2%}.footPage{right:2%}
+.signature.clearStrip{text-shadow:0 0 3px white,0 0 5px white,0 0 7px white}
+.footOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;border-top:1px solid #d4e2f5;margin-top:12px;padding-top:12px}
+.footOptions input,.footOptions select{width:100%;min-width:0;height:40px;padding:5px}
+@media(max-width:540px){.footDate,.footPage{font-size:2.6vw}.footCredit{max-width:55%;font-size:min(2.9vw,14px)}}

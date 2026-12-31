@@ -1,6 +1,6 @@
 ;(()=>{
 const defaultText='work by Toibi_HCC',society='台灣急診醫學會EMS委員會',localKey='ems.appearance.v1'
-const defaults={kind:'grid',footer:defaultText}
+const defaults={kind:'grid',footer:defaultText,dateMode:'off',manual:'',numbers:true,strip:true,tint:'#363595'}
 const original=()=>({...defaults})
 function preferences(){
  try{return {...defaults,...JSON.parse(localStorage.getItem(localKey)||'{}')}}catch{return original()}
@@ -9,7 +9,14 @@ let background='',bar=document.createElement('div')
 bar.className='signature'
 const deck=document.querySelector('article')
 ;(deck||document.body).append(bar)
-function apply(theme){
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+const left=document.createElement('span'),right=document.createElement('span'),center=document.createElement('span')
+left.className='footDate';right.className='footPage';center.className='footCredit'
+bar.append(left,center,right)
+let refresh
+function apply(theme,page,total,modified){
+ clearTimeout(refresh)
+
  const t=theme||defaults
  const image=typeof t.image==='string'&&/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/.test(t.image)
  const kind=t.kind==='photo'&&image?'photo':['plain','mist','grid'].includes(t.kind)?t.kind:'ems'
@@ -21,8 +28,20 @@ function apply(theme){
   if(background)body.style.setProperty('--photo','url("'+background+'")')
   else body.style.removeProperty('--photo')
  }
- bar.textContent=foot;bar.classList.toggle("long",foot.length>30);bar.classList.toggle('official',foot===society)
- bar.hidden=!foot
+ center.textContent=foot;bar.classList.toggle("long",foot.length>30);bar.classList.toggle('official',foot===society)
+ const color=/^#[a-f0-9]{6}$/i.test(t.tint)?t.tint:defaults.tint
+ const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+ bar.style.background=t.strip===false?'transparent':color
+ bar.style.color=t.strip===false||.2126*r+.7152*g+.0722*b>.179?'#071631':'white'
+ bar.classList.toggle('clearStrip',t.strip===false)
+ const date=t.dateMode==='manual'?t.manual:t.dateMode==='modified'?modified||t.modified:t.dateMode==='today'?today():''
+ left.textContent=page&&/^\d{4}-\d{2}-\d{2}$/.test(date)?date.replaceAll('-','/'):''
+ right.textContent=page&&t.numbers!==false?page+' / '+total:''
+ if(page&&t.dateMode==='today'){
+ const midnight=new Date();midnight.setHours(24,0,0,0)
+ refresh=setTimeout(()=>apply(theme,page,total,modified),midnight-Date.now()+100)
+ }
+ bar.hidden=!foot&&!left.textContent&&!right.textContent&&t.strip===false
 }
 async function resize(file,budget=285000){
  if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('請選擇 JPG、PNG 或 WebP 圖片。')
@@ -44,15 +63,31 @@ function controls(box,value,change,local=false){
  box.innerHTML='<label>背景樣式<select class="pattern"><option value=ems>EMS 醫療圖案</option><option value=plain>純白</option><option value=mist>淡藍漸層</option><option value=grid>藍色網格</option><option value=photo>自訂圖片</option></select></label><input class=picker type=file accept="image/jpeg,image/png,image/webp" hidden><button type=button class=choose>上傳背景圖片</button><p class=help>JPG、PNG、WebP，建議 16:9。圖片會自動縮小並淡化，請勿使用含個資的圖片。</p><label>頁尾署名<select class="credit"><option value=author>work by Toibi_HCC</option><option value=society>台灣急診醫學會EMS委員會</option><option value=custom>自訂文字</option></select></label><label>頁尾文字<input class=byline maxlength=60 placeholder="留白可隱藏署名"></label><div class=choices><button type=button class=resetLook>還原預設</button><button type=button class=copyLook>套用本機外觀</button></div><p role=status class=lookStatus></p>'
  const find=x=>box.querySelector('.'+x),sel=find('pattern'),picker=find('picker'),by=find('byline'),status=find('lookStatus')
  find('copyLook').hidden=local
+ box.insertAdjacentHTML('beforeend',`<div class="footOptions">
+ <label>左下日期<select class="dateMode"><option value="off">關閉</option><option value="modified">最後修改日期</option><option value="today">現在日期</option><option value="manual">手動選擇</option></select></label>
+ <label class="manualRow">指定日期<input class="manual" type="date" max="9999-12-31"></label>
+ <label>右下頁碼<select class="numbers"><option value="true">開啟</option><option value="false">關閉</option></select></label>
+ <label>底部色塊<select class="strip"><option value="true">開啟</option><option value="false">關閉</option></select></label>
+ <label class="tintRow">色塊顏色<input type="color" class="tint"></label></div>`)
+ const fields=['dateMode','manual','numbers','strip','tint']
+ function visibility(){
+ find('manualRow').hidden=t.dateMode!=='manual'
+ find('tintRow').hidden=t.strip===false
+ }
+ for(const k of fields)find(k).oninput=e=>{
+ t[k]=['numbers','strip'].includes(k)?e.target.value==='true':e.target.value
+ if(k==='dateMode'&&t.dateMode==='manual'&&!t.manual)find('manual').value=t.manual=today()
+ visibility();commit()
+ }
  const credit=find('credit')
  function match(){credit.value=t.footer.trim()===society?'society':t.footer.trim()===defaultText?'author':'custom'}
- function sync(){sel.value=t.kind;by.value=t.footer;match()}
+ function sync(){sel.value=t.kind;by.value=t.footer;match();for(const k of fields)find(k).value=t[k];visibility()}
  credit.onchange=()=>{
  t.footer=credit.value==='society'?society:credit.value==='author'?defaultText:''
  by.value=t.footer;commit()
  if(credit.value==='custom')by.focus()
  }
- function commit(){status.textContent='';let v={kind:t.kind,footer:t.footer};if(t.kind==='photo')v.image=t.image;change(v)}
+ function commit(){status.textContent='';let v={kind:t.kind,footer:t.footer};for(const k of fields)v[k]=t[k];if(t.kind==='photo')v.image=t.image;change(v)}
  function reset(v){t={...v};sync();commit()}
  find('resetLook').onclick=()=>reset(original());find('copyLook').onclick=()=>reset(preferences())
  sel.onchange=()=>{if(sel.value==='photo'&&!t.image){sel.value=t.kind;picker.click();return}t.kind=sel.value;commit()}
@@ -96,7 +131,7 @@ function picture(s){
  img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();img.click()}}
  return img
 }
-window.EMSLook={resize,picture,apply,preferences,controls,original}
+window.EMSLook={today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 
