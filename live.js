@@ -13,14 +13,17 @@ function pollConfig(v){
  cfg.mode=v.pollMode||cfg.mode;cfg.display=v.pollDisplay||cfg.display
  return cfg
 }
+function validChoices(values,cfg){
+ return Array.isArray(values)&&values.length>0&&(cfg.multi||values.length===1)&&new Set(values).size===values.length&&values.every(i=>Number.isInteger(i)&&cfg.items[i]!=null)
+}
 function ballot(slots,cfg){
  let last=null
  for(let i=0;i<5;i++){
  const text=slots?.[i]?.text
  if(typeof text!=='string')continue
- const idx=text.indexOf('|'),choice=Number(text.slice(0,idx)),reply=text.slice(idx+1).trim()
- if(idx<1||!Number.isInteger(choice)||!cfg.items[choice]||reply.length>200||choice===cfg.other&&!reply)continue
- last={choice,reply:choice===cfg.other?reply:''}
+ const idx=text.indexOf('|'),choices=text.slice(0,idx).split(',').map(Number),reply=text.slice(idx+1).trim()
+ if(idx<1||!/^\d+(,\d+)*$/.test(text.slice(0,idx))||!validChoices(choices,cfg)||reply.length>200||choices.includes(cfg.other)&&!reply)continue
+ last={choices,reply:choices.includes(cfg.other)?reply:''}
  }
  return last
 }
@@ -29,8 +32,8 @@ function pollData(d){
  const mobile=cfg.items.map(()=>0),texts=[]
  if(cfg.mode!=='manual')for(const u of Object.keys(d.users||{})){
  const b=v.slide.poll?ballot(d.responses?.[key]?.[u],cfg):null
- const i=v.slide.poll?b?.choice:d.answers?.[key]?.[u]?.values?.[0]
- if(Number.isInteger(i)&&mobile[i]!=null)mobile[i]++
+ const choices=v.slide.poll?b?.choices:d.answers?.[key]?.[u]?.values
+ if(validChoices(choices,cfg))for(const i of choices)mobile[i]++
  if(b?.reply)texts.push(b.reply)
  }
  const hand=cfg.items.map((_,i)=>cfg.mode==='phone'?0:manual?.votes?.[i]||0)
@@ -40,19 +43,29 @@ function pollData(d){
 }
 function publicPoll(v){
  const cfg=pollConfig(v)
- return cfg.display!=='private'&&(v.show||cfg.display==='live')
+ return v.show?(cfg.display!=='private'||v.published===true):cfg.display==='live'
 }
-let currentManual=null
+let currentManual=null,editingVote=false
+const publish=document.createElement('button')
+publish.hidden=true;publish.textContent='公開統計'
+publish.onclick=()=>update(loc('view'),{published:true,showTexts:false}).catch(error)
+$('reveal').after(publish)
 function pollUI(reset){
  const v=state,cfg=pollConfig(v),a=$('activity'),out=$('results'),key='p'+v.page
  const tally=host?pollData(root):summary.poll
  const match=host||tally?.page===v.page&&tally.round===v.round&&tally.mode===cfg.mode&&tally.display===cfg.display
- const canSee=host||publicPoll(v)&&match
- const closed=v.show
- const enabled=cfg.mode!=='manual'
+ const closed=v.show,enabled=cfg.mode!=='manual'
+ const prior=v.slide.poll?ballot(ownPosts,cfg):null
+ const voted=enabled&&!!(v.slide.poll?prior:mine?.length)
+ const voting=student&&!closed&&enabled&&(!voted||editingVote)
+ const canSee=host?closed:publicPoll(v)&&match&&!voting&&(closed||voted||((screenMode||!enabled)&&tally.nums.some(n=>n>0)))
+ publish.hidden=!(host&&closed&&cfg.display==='private'&&!v.published)
+ $('layout').classList.toggle('pollResults',canSee)
+ const pic=document.querySelector('#layout .slidePicture')
+ if(pic)pic.hidden=canSee||student
  const toggle=(el,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
- $('sub').textContent=closed?'投票已結束':cfg.mode==='manual'?'請舉手投票。':cfg.mode==='mixed'?'可用手機或舉手投票，請勿重複。':'請選一項並送出。'
- $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'結束投票':'收卷揭曉'
+ $('sub').textContent=canSee?(cfg.multi?'複選統計 · 百分比按總票數計算':'投票統計'):closed?'投票已結束':!enabled?'請舉手投票。':voting||!student?(cfg.multi?'複選':'單選')+(cfg.mode==='mixed'?' · 請勿重複舉手':''):''
+ $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'統計（僅講師）':'統計／公開'
  if(reset){
  currentManual=null
  a.replaceChildren()
@@ -61,7 +74,7 @@ function pollUI(reset){
  const controls=document.createElement('div');controls.className='pollPanel';panel.append(controls)
  Poll.settings(controls,{...v.slide,pollMode:cfg.mode,pollDisplay:cfg.display},(k,value)=>{
  if(currentManual?.dirty){alert('請先按「更新手動票數」再切換。');controls.querySelectorAll('select')[0].value=cfg.mode;controls.querySelectorAll('select')[1].value=cfg.display;return}
- const changes={[k]:value,showTexts:false}
+ const changes={[k]:value,showTexts:false,published:false}
  if(!online&&!confirm('目前離線，僅講師端會先更新。請保持此頁開啟，恢復連線後才會同步。繼續切換？')){resetControls();return}
  if(k==='pollMode'&&value!=='mixed'&&tally.total&&!confirm('只統計所選來源，原票數會保留。切回混合投票可合併計算。確認切換？')){resetControls();return}
  function resetControls(){pollUI(true)}
@@ -77,50 +90,57 @@ function pollUI(reset){
  try{const active=currentManual;await set(loc('manual/'+key),data);active?.markSaved();info.textContent='已更新手動票數。'}catch(e){error(e)}
  })
  }
- }else if(!closed&&student&&enabled){
- const prior=v.slide.poll?ballot(ownPosts,cfg):null
- let choice=prior?.choice??mine?.[0]??-1
- const buttons=cfg.items.map((label,i)=>toggle(panel,String.fromCharCode(65+i)+'　'+label,()=>{choice=i;sync()}))
+ }else if(voting){
+ let choices=[...(prior?.choices||mine||[])]
+ const buttons=cfg.items.map((label,i)=>toggle(panel,String.fromCharCode(65+i)+'　'+label,()=>{
+ choices=cfg.multi?(choices.includes(i)?choices.filter(k=>k!==i):[...choices,i]):[i];sync()
+ }))
  const input=document.createElement('textarea');input.maxLength=200;input.placeholder='請輸入其他內容，請勿填入個資';input.value=prior?.reply||'';panel.append(input)
  const btn=toggle(panel,'送出投票',async()=>{
  if(!online)return alert('尚未連線，請稍後重試。')
- if(choice<0)return
- const reply=choice===cfg.other?input.value.trim():''
- if(choice===cfg.other&&!reply){input.focus();return alert('請輸入其他內容。')}
- btn.disabled=true
+ if(!validChoices(choices,cfg))return
+ const reply=choices.includes(cfg.other)?input.value.trim():''
+ if(choices.includes(cfg.other)&&!reply){input.focus();return alert('請輸入其他內容。')}
+ btn.disabled=true;editingVote=false
  try{
  if(v.slide.poll){
  const slot=[0,1,2,3,4].find(i=>!ownPosts[i])
  if(slot===undefined)return
- await set(loc('responses/'+key+'/'+uid+'/'+slot),{round:v.round,text:choice+'|'+reply,token:push(loc('responses')).key})
- }else await api({page:v.page,round:v.round,v:[choice]})
+ await set(loc('responses/'+key+'/'+uid+'/'+slot),{round:v.round,text:choices.join(',')+'|'+reply,token:push(loc('responses')).key})
+ }else await api({page:v.page,round:v.round,v:choices})
+ if(state.page===v.page&&state.round===v.round)pollUI(true)
  }catch(e){error(e);alert('投票未送出，請確認連線與文字回覆權限。')}finally{sync()}
  })
  function sync(){
- buttons.forEach((b,i)=>b.classList.toggle('on',choice===i))
- input.hidden=choice!==cfg.other
- const full=v.slide.poll&&Object.keys(ownPosts).length>=5
- btn.disabled=choice<0||full
- btn.textContent=full?'已送出，已達修改上限':(prior||mine)?'已送出 · 更新投票':'送出投票'
+ buttons.forEach((b,i)=>{b.classList.toggle('on',choices.includes(i));b.setAttribute('aria-pressed',String(choices.includes(i)))})
+ input.hidden=!choices.includes(cfg.other)
+ input.maxLength=Math.min(200,Math.max(0,220-choices.join(',').length-1))
+ btn.disabled=!choices.length
  }
  sync()
- }else if(!canSee&&!closed){
+ }else if(!closed&&!canSee&&(!student||!enabled)){
  for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;panel.append(p)}
  }
  }
  if(host&&currentManual&&!closed&&!reset)currentManual.sync(root.manual?.[key])
  out.replaceChildren();out.className='pollPanel'
  if(canSee&&tally){
- if(!host&&!student&&!reset)a.replaceChildren()
+ if(!host)a.replaceChildren()
  const details=host&&cfg.mode==='mixed'?tally.nums.map((_,i)=>'（手機 '+tally.mobile[i]+'＋手動 '+tally.hand[i]+'）'):null
  Poll.bars(out,cfg.items,tally.nums,details)
  if(closed&&cfg.other>=0){
  if(host&&tally.texts.length){
- toggle(out,v.showTexts?'收起其他回覆':(cfg.display==='private'?'僅講師查看其他回覆':'展示其他回覆')+'（'+tally.texts.length+'）',()=>update(loc('view'),{showTexts:!v.showTexts}).catch(error))
+ toggle(out,v.showTexts?'收起其他回覆':(!publicPoll(v)?'僅講師查看其他回覆':'展示其他回覆')+'（'+tally.texts.length+'）',()=>update(loc('view'),{showTexts:!v.showTexts}).catch(error))
  }
  if(v.showTexts&&tally.texts?.length)Poll.comments(out,tally.texts)
  }
- }else if(closed)out.textContent=cfg.display==='private'?'結果僅講師可見':'統計中…'
+ }else if(!host&&!voting&&(closed||student&&voted)){
+ a.replaceChildren()
+ out.textContent=student?'等候其他人投票，統計中...':!publicPoll(v)?'結果僅講師可見':'統計中…'
+ }
+ if(student&&voted&&!voting&&!closed&&(!v.slide.poll||Object.keys(ownPosts).length<5)){
+ toggle(out,'修改投票',()=>{editingVote=true;pollUI(true)})
+ }
 }
 
 function collect(d,page){
@@ -214,8 +234,16 @@ function draw(){
  if($('board').dataset.old!==html){$('board').innerHTML=html;$('board').dataset.old=html}
  }
  const poll=isPoll(s)
- if(poll)$('status').textContent='已報到 '+r.members+' 人'+(host||publicPoll(state)?'　合計 '+r.submitted+' 票':'')
- let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ if(host&&$('commands').classList.contains('pollDock')!==poll){
+ $('commands').classList.toggle('pollDock',poll)
+ if(poll)$('layout').after($('commands'));else $('layout').before($('commands'))
+ }
+ $('layout').classList.toggle('pollLayout',poll)
+ if(!poll){publish.hidden=true;$('layout').classList.remove('pollResults')}
+ if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
+ document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
+ if(poll)$('status').textContent=student?'':'已報到 '+r.members+' 人'+(host||publicPoll(state)?'　合計 '+r.submitted+' 票':'')
+ let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,r.page+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
@@ -304,14 +332,14 @@ async function control(cmd,to){
  if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
- if(!confirm('清除本頁所有答案？'))return
+ if(!confirm(isPoll(s)?'清空本頁所有手機票、手動票和其他回覆？':'清除本頁所有答案？'))return
  const resetView={...view(spec,j,0,v.round+1),timer:v.timer!==false,...root.pollSettings?.['p'+j]}
  if(resetView.slide.poll)resetView.slide.limit=pollConfig(resetView).mode==='manual'?0:5
  await update(loc(),{view:resetView,['manual/p'+j]:null,['answers/p'+j]:null,['responses/p'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
  if(s.type==='plain'&&cmd==='reveal')return
  if(cmd==='reveal'&&isPoll(s)){
- next.show=!v.show;next.showTexts=false
+ next.show=!v.show;next.showTexts=false;next.published=false
  if(!v.show&&currentManual?.dirty){
  const entered=currentManual.read()
  if(!entered)return
@@ -329,7 +357,15 @@ async function control(cmd,to){
  await set(loc('view'),next)
 }
 function cmd(c,to){control(c,to).catch(error)}
-if(host)EMSLook.fold($('commands'))
+if(host){
+ const menu=document.createElement('button'),notes=document.createElement('button')
+ menu.textContent='目錄';notes.textContent='講師筆記'
+ menu.onclick=()=>{$('titles').scrollIntoView({block:'center'});$('titles').focus();try{$('titles').showPicker()}catch{}}
+ notes.onclick=()=>{$('note').scrollIntoView({block:'center'})}
+ menu.className=notes.className='pollTool'
+ $('commands').prepend(menu,notes)
+ EMSLook.fold($('commands'))
+}
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c))
 $('titles').onchange=e=>cmd('jump',+e.target.value)
 if(host||screenMode)window.onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}
@@ -353,7 +389,7 @@ $('csv').onclick=()=>{
  if(!['single','multi','branch','chart','sort'].includes(s.type))return
  if(s.type==='chart'&&Poll.config(s).other>=0){
  const b=ballot(root.responses?.['p'+i]?.[k],Poll.config(s))
- if(b)rows.push([id,u.team,'匿名',i+1,s.title,(b.choice+1)+(b.reply?' · '+b.reply:'')])
+ if(b)rows.push([id,u.team,'匿名',i+1,s.title,b.choices.map(i=>i+1).join('、')+(b.reply?' · '+b.reply:'')])
  return
  }
  const v=root.answers?.['p'+i]?.[k];rows.push([id,u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
@@ -413,6 +449,7 @@ async function start(){
  if(!v)return gone()
  if(v.closing){$('net').textContent='收卷中…';return}
  $('net').textContent=online?'● 已連線':'重新連線中…'
+ if(state?.page!==v.page||state?.round!==v.round||state?.show!==v.show)editingVote=false
  state=v
  if(student&&pageKey!==v.page){mine=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
  if(isWall(v.slide)||v.slide.poll){

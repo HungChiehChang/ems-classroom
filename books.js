@@ -60,6 +60,10 @@ function show(){
  if(($('category').value&&cat!==$('category').value)||!(title+' '+cat).toLowerCase().includes($('search').value.trim().toLowerCase()))continue
  let row=node(list,'div','');row.className='book'
  node(row,'small',base?'內建範本　／　編輯或改名後儲存至個人雲端':b.draft?'本機　／　編輯器草稿':(local?'本機':'雲端')+'　／　'+cat+'　·　v'+b.rev)
+ if(b.rev){
+ const bytes=new Blob([JSON.stringify(b)]).size
+ node(row,'small','　·　含 '+(b.history?.length||0)+' 份歷史版本約 '+(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':Math.ceil(bytes/1024)+' KB'))
+ }
  node(row,'h2',title);node(row,'p',c.slides.length+' 頁　'+ +(c.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'+(b.updated?'　·　'+date(b.updated):''))
  let nav=node(row,'nav','')
  button(nav,'開課',async()=>{if(!lib.uid)throw Error('請先回首頁登入講師帳號');let doc=b.draft?lib.draft():base?await original():JSON.parse((await lib.read(b.id)).payload);validate(doc);location.href='live.html?mode=host&room='+await create(doc,+$('groups').value)}).className='hot'

@@ -221,7 +221,7 @@ function config(s){
  const index=otherIndex(s),enabled=s.other??(index>=0)
  const items=[...s.items]
  if(enabled&&index<0)items.push('其他')
- return {items,other:enabled?(index<0?items.length-1:index):-1,mode:s.pollMode||'phone',display:s.pollDisplay||'closed'}
+ return {items,multi:s.pollMulti===true,other:enabled?(index<0?items.length-1:index):-1,mode:s.pollMode||'phone',display:s.pollDisplay||'closed'}
 }
 function select(parent,label,options,value,change){
  const el=document.createElement('label'),sel=document.createElement('select')
@@ -244,11 +244,14 @@ function bars(el,items,values,details){
  const {nums,total}=counts(items,values)
  el.replaceChildren()
  const h=document.createElement('strong');h.textContent='合計 '+total+' 票';el.append(h)
+ const chart=document.createElement('div');chart.className='pollChart';el.append(chart)
  items.forEach((label,i)=>{
- const row=document.createElement('div'),bar=document.createElement('div'),fill=document.createElement('div')
+ const name=document.createElement('span'),bar=document.createElement('div'),fill=document.createElement('div'),value=document.createElement('span')
  const pct=100*nums[i]/(total||1)
- row.textContent=label+'　'+nums[i]+' 票 · '+Math.round(pct)+'%'+(details?.[i]||'')
- bar.className='bar';fill.style.width=pct+'%';bar.append(fill);row.append(bar);el.append(row)
+ name.className='pollLabel';name.textContent=label
+ value.className='pollCount';value.textContent=nums[i]+' 票 · '+Math.round(pct)+'%'
+ bar.className='bar';fill.style.width=pct+'%';bar.append(fill);chart.append(name,bar,value)
+ if(details){const note=document.createElement('small');note.textContent=details[i];chart.append(note)}
  })
 }
 function comments(el,texts){

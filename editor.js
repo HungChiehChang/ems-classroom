@@ -155,6 +155,12 @@ function paint(){
  }
  if(s.type==='chart'){
  const panel=document.createElement('section');panel.className='pollPanel'
+ const kind=document.createElement('label')
+ kind.innerHTML='作答方式<select><option value="single">單選</option><option value="multi">複選</option></select>'
+ const selectKind=kind.querySelector('select')
+ selectKind.value=s.pollMulti?'multi':'single'
+ selectKind.onchange=()=>{s.pollMulti=selectKind.value==='multi';update()}
+ panel.append(kind)
  Poll.settings(panel,s,(k,v)=>{s[k]=v;update()})
  const label=document.createElement('label'),check=document.createElement('input')
  check.type='checkbox';check.checked=Poll.config(s).other>=0

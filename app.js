@@ -6,6 +6,10 @@ let data={},n=0,s,x,popup,end=0,left=0,drag,url=c.studentUrl||(/^https?:/.test(l
 try{data=JSON.parse(localStorage.getItem(key))||{};n=slides[data.page]?data.page:0}catch{}
 const save=()=>{if(preview||window.samplePreview)return;data.page=n;try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
 if(!preview&&!student&&!window.embedded){let b=document.createElement('button');b.textContent='編輯';b.onclick=()=>location.href='editor.html';$('footer').prepend(b)}
+const clearVotes=document.createElement('button')
+clearVotes.textContent='清空票數';clearVotes.hidden=true
+clearVotes.onclick=()=>{if(s.type==='chart'&&confirm('清空本頁票數和其他回覆？')){x.votes=[];x.texts=[];x.show=x.expanded=false;save();render()}}
+$('#notes').after(clearVotes)
 EMSLook.fold($('footer'))
 $('#brand').textContent=document.title=c.name
 $('#notes').hidden=student
@@ -38,6 +42,7 @@ function setVisibility(){
 $('#visibleTimer').onclick=()=>{timerVisible=$('#timer').hidden;setVisibility();save()}
 function render(){
  renderContent()
+ if(s.type==='chart'&&x.show)return
  const img=EMSLook.picture(s)
  if(!img)return
  if(s.type==='cover')main.querySelector('.hero svg').replaceWith(img)
@@ -51,7 +56,7 @@ setVisibility()
 save()
 let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=list=>list.map(v=>'<div class=item>'+esc(v)+'</div>').join('')
 $('#chapter').textContent=(preview||window.samplePreview)?c.previewChapter:EMSLook.chapter(slides,n)
-$('#count').hidden=true
+$('#count').hidden=true;clearVotes.hidden=student||t!=='chart'
 const sample=preview||window.samplePreview
 EMSLook.apply(c.appearance||EMSLook.preferences(),sample?c.previewPage:n+1,sample?c.previewTotal:slides.length,c.modified)
 $('#line').style.width=(n+1)/slides.length*100+'%'
@@ -69,10 +74,10 @@ let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
  if(student){
  const hint=document.createElement('small');hint.textContent='單機練習，答案只保存在本裝置。';panel.append(hint)
  cfg.items.forEach((label,i)=>{
- const b=document.createElement('button');b.textContent=label;b.classList.toggle('selected',x.picks[0]===i)
- b.onclick=()=>{x.picks=[i];render()};panel.append(b)
+ const b=document.createElement('button');b.textContent=label;b.classList.toggle('selected',x.picks.includes(i))
+ b.onclick=()=>{x.picks=cfg.multi?(x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i]):[i];render()};panel.append(b)
  })
- if(cfg.other>=0&&x.picks[0]===cfg.other){
+ if(cfg.other>=0&&x.picks.includes(cfg.other)){
  const text=document.createElement('textarea');text.maxLength=200;text.placeholder='請輸入其他內容';text.value=x.comment||'';text.oninput=()=>{x.comment=text.value;save()};panel.append(text)
  }
  return
@@ -85,9 +90,8 @@ let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
  if(manual){
  manual.btn.textContent='完成統計'
  manual.btn.onclick=()=>{const data=manual.read();if(!data)return;Object.assign(x,data);x.show=true;x.expanded=false;save();render()}
- if(cfg.display==='live')panel.oninput=()=>{const fields=[...panel.querySelectorAll('input[type=number]')];x.votes=fields.map(i=>Math.max(0,Math.floor(+i.value||0)));Poll.bars(panel.querySelector('.statBars'),cfg.items,x.votes);save()}
  }else button('重新輸入',()=>{x.show=false;x.expanded=false})
- if(cfg.display==='live'||x.show){
+ if(x.show){
  const area=document.createElement('div');area.className='statBars';panel.append(area)
  Poll.bars(area,cfg.items,x.votes)
  if(x.show&&x.texts?.length){
@@ -95,7 +99,7 @@ let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
  if(x.expanded)Poll.comments(panel,x.texts)
  }
  }
- button('清空票數',()=>{x.votes=[];x.texts=[];x.show=x.expanded=false})
+
  return
  }
 if(['cloud','ideas','qa'].includes(t)){
