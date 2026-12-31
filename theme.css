@@ -162,3 +162,7 @@ main:has(#source) .grid>section{min-width:0}
 #source{max-width:100%;text-overflow:ellipsis;cursor:pointer}
 #sourceStatus{font-size:.85em;color:#536480}
 @media(max-width:720px){.homebar #tools{width:100%;justify-content:flex-start}.homebar .liveBrand{letter-spacing:.03em}}
+
+.renameForm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:.65em 0}
+.renameForm input{flex:1 1 230px;min-width:0}
+.book h2{overflow-wrap:anywhere}

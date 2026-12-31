@@ -1,4 +1,4 @@
-import {listLocal} from './library.js'
+import {listLocal,defaultId,draft} from './library.js'
 import {at,get,onValue,auth,login,create,signInWithEmailAndPassword,signOut} from './cloud.js'
 const $=s=>document.getElementById(s)
 const ready=()=>{if(auth)return true;$('notice').textContent='尚未連接 Firebase，請洽管理員。';return false}
@@ -16,7 +16,9 @@ function options(){
  const group=(label,rows,prefix)=>{
  const g=document.createElement('optgroup');g.label=label
  for(const b of rows.sort((a,b)=>b.updated-a.updated)){
- if(b.name&&/^[a-f0-9-]+$/.test(b.id))g.append(new Option(b.name,prefix+b.id))
+ let name=b.name
+ if(!name)try{name=JSON.parse(b.payload).name}catch{}
+ if(name&&/^[a-f0-9-]+$/.test(b.id))g.append(new Option((b.id===defaultId?'預設課程：':'')+name,prefix+b.id))
  }
  if(g.children.length)source.append(g)
  }
@@ -25,12 +27,10 @@ function options(){
  group('我的教材 · 本機',listLocal(),'local:')
  }
  const other=document.createElement('optgroup');other.label='其他來源'
- other.append(new Option('預設課程','sample'))
- if(owner){
- const draft=new Option('編輯器草稿','draft')
- draft.disabled=!localStorage.emsDraft;other.append(draft)
- }
- source.append(other)
+ if(!cloud.some(b=>b.id===defaultId))other.append(new Option('預設課程：EMS 交班溝通','sample'))
+ const saved=owner&&draft()
+ if(saved)other.append(new Option('本機草稿：'+saved.name,'draft'))
+ if(other.children.length)source.append(other)
  hint.textContent=pending?'正在讀取我的教材…':failed?'雲端教材載入失敗，請重新整理。':''
  if(chosen){
  source.value=previous
@@ -46,7 +46,7 @@ function connectBooks(uid){
  if(!uid)return
  stopBooks=onValue(at('libraries/'+uid+'/books'),snap=>{
  if(owner!==uid)return
- cloud=Object.values(snap.val()||{}).filter(Boolean).map(({id,name,updated})=>({id,name,updated}))
+ cloud=Object.values(snap.val()||{}).filter(Boolean).map(({id,name,updated,payload})=>{try{name=JSON.parse(payload).name}catch{}return {id,name,updated}})
  pending=false;options();chosen=true
  },()=>{if(owner===uid){cloud=[];pending=false;failed=true;options()}})
 }

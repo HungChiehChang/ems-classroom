@@ -1,6 +1,10 @@
 import {at,auth,get,login,set,onValue} from './cloud.js'
 import {runTransaction} from './sdk/database.js'
 const prefix='ems31.',copy=x=>JSON.parse(JSON.stringify(x))
+export const defaultId='defa017-0000-4000-8000-000000000001'
+export function draft(){
+ try{return JSON.parse(localStorage.emsDraft||'null')}catch{return null}
+}
 export let uid='',online=false
 export async function init(){
  if(!auth)return
