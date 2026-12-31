@@ -78,8 +78,8 @@ body:not(:has(article)) .screen{padding-bottom:9vh}
 body:not(:has(article))::after{display:none}
 body[data-design=plain]{--ems:none}
 body[data-design=mist]{--ems:linear-gradient(120deg,#f9fbff 16%,#e4efff 64%,#dce7fa)}
-body[data-design=grid]{--ems:linear-gradient(#5269ac10 1px,transparent 1px),linear-gradient(90deg,#5269ac10 1px,transparent 1px)}
-body[data-design=grid]:not(:has(article))::before,body[data-design=grid] article{background-size:30px 30px;background-repeat:repeat}
+body[data-design=grid]{--ems:linear-gradient(#377bd521 1px,transparent 1px),linear-gradient(90deg,#377bd521 1px,transparent 1px)}
+body[data-design=grid]:not(:has(article))::before,body[data-design=grid] article{background-color:#f2f8ff;background-size:30px 30px;background-repeat:repeat}
 body[data-design=photo]:not(:has(article))::before,body[data-design=photo] article{background:linear-gradient(#ffffffc9,#ffffffcf),var(--photo) center/cover no-repeat}
 body[data-design=ems]:not(:has(article))::before,body[data-design=ems] article{background-position:center 49%;background-size:auto 129%;background-color:white}
 @media(min-aspect-ratio:16/9){body[data-design=ems]:not(:has(article))::before{background-size:100% 129%}}

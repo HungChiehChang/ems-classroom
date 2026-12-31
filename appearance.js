@@ -1,6 +1,6 @@
 ;(()=>{
-const defaultText='台灣急診醫學會EMS委員會',localKey='ems.appearance.v1'
-const defaults={kind:'ems',footer:defaultText}
+const defaultText='work by Toibi_HCC',society='台灣急診醫學會EMS委員會',localKey='ems.appearance.v1'
+const defaults={kind:'grid',footer:defaultText}
 const original=()=>({...defaults})
 function preferences(){
  try{return {...defaults,...JSON.parse(localStorage.getItem(localKey)||'{}')}}catch{return original()}
@@ -21,7 +21,7 @@ function apply(theme){
   if(background)body.style.setProperty('--photo','url("'+background+'")')
   else body.style.removeProperty('--photo')
  }
- bar.textContent=foot;bar.classList.toggle("long",foot.length>30);bar.classList.toggle('official',foot===defaultText)
+ bar.textContent=foot;bar.classList.toggle("long",foot.length>30);bar.classList.toggle('official',foot===society)
  bar.hidden=!foot
 }
 async function resize(file,budget=285000){
@@ -41,10 +41,17 @@ async function resize(file,budget=285000){
 }
 function controls(box,value,change,local=false){
  let t={...defaults,...value}
- box.innerHTML='<label>背景樣式<select class="pattern"><option value=ems>EMS 醫療圖案</option><option value=plain>純白</option><option value=mist>淡藍漸層</option><option value=grid>淺色方格</option><option value=photo>自訂圖片</option></select></label><input class=picker type=file accept="image/jpeg,image/png,image/webp" hidden><button type=button class=choose>上傳背景圖片</button><p class=help>JPG、PNG、WebP，建議 16:9。圖片會自動縮小並淡化，請勿使用含個資的圖片。</p><label>頁尾文字<input class=byline maxlength=60 placeholder="留白可隱藏署名"></label><div class=choices><button type=button class=resetLook>還原預設</button><button type=button class=copyLook>套用本機外觀</button></div><p role=status class=lookStatus></p>'
+ box.innerHTML='<label>背景樣式<select class="pattern"><option value=ems>EMS 醫療圖案</option><option value=plain>純白</option><option value=mist>淡藍漸層</option><option value=grid>藍色網格</option><option value=photo>自訂圖片</option></select></label><input class=picker type=file accept="image/jpeg,image/png,image/webp" hidden><button type=button class=choose>上傳背景圖片</button><p class=help>JPG、PNG、WebP，建議 16:9。圖片會自動縮小並淡化，請勿使用含個資的圖片。</p><label>頁尾署名<select class="credit"><option value=author>work by Toibi_HCC</option><option value=society>台灣急診醫學會EMS委員會</option><option value=custom>自訂文字</option></select></label><label>頁尾文字<input class=byline maxlength=60 placeholder="留白可隱藏署名"></label><div class=choices><button type=button class=resetLook>還原預設</button><button type=button class=copyLook>套用本機外觀</button></div><p role=status class=lookStatus></p>'
  const find=x=>box.querySelector('.'+x),sel=find('pattern'),picker=find('picker'),by=find('byline'),status=find('lookStatus')
  find('copyLook').hidden=local
- function sync(){sel.value=t.kind;by.value=t.footer}
+ const credit=find('credit')
+ function match(){credit.value=t.footer.trim()===society?'society':t.footer.trim()===defaultText?'author':'custom'}
+ function sync(){sel.value=t.kind;by.value=t.footer;match()}
+ credit.onchange=()=>{
+ t.footer=credit.value==='society'?society:credit.value==='author'?defaultText:''
+ by.value=t.footer;commit()
+ if(credit.value==='custom')by.focus()
+ }
  function commit(){status.textContent='';let v={kind:t.kind,footer:t.footer};if(t.kind==='photo')v.image=t.image;change(v)}
  function reset(v){t={...v};sync();commit()}
  find('resetLook').onclick=()=>reset(original());find('copyLook').onclick=()=>reset(preferences())
@@ -55,7 +62,7 @@ function controls(box,value,change,local=false){
  status.textContent='正在準備圖片…'
  try{const image=await resize(picker.files[0]);t.image=image;t.kind='photo';sel.value='photo';commit()}catch(e){status.textContent=e.message}finally{picker.value=''}
  }
- by.oninput=()=>{t.footer=by.value;commit()}
+ by.oninput=()=>{t.footer=by.value;match();commit()}
  sync()
 }
 const home=document.getElementById('appearance')
