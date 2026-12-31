@@ -212,3 +212,82 @@ function wall(el,s,posts,{like,liked={},del,merge,empty='尚未收到回覆'}={}
 }
 Object.assign(EMSLook,{labels,groups,wall})
 })()
+
+;(()=>{
+const modes={phone:'手機投票',manual:'手動輸入',mixed:'混合投票'}
+const visibility={live:'即時顯示',closed:'收卷後揭曉',private:'僅講師可見'}
+const otherIndex=s=>s.items.findIndex(x=>/^其他(?:[：:（(].*)?$/.test(x.trim()))
+function config(s){
+ const index=otherIndex(s),enabled=s.other??(index>=0)
+ const items=[...s.items]
+ if(enabled&&index<0)items.push('其他')
+ return {items,other:enabled?(index<0?items.length-1:index):-1,mode:s.pollMode||'phone',display:s.pollDisplay||'closed'}
+}
+function select(parent,label,options,value,change){
+ const el=document.createElement('label'),sel=document.createElement('select')
+ el.textContent=label;el.append(sel);parent.append(el)
+ for(const [k,text] of Object.entries(options))sel.add(new Option(text,k))
+ sel.value=value;sel.onchange=()=>change(sel.value)
+ return sel
+}
+function settings(el,s,change){
+ const cfg=config(s)
+ select(el,'投票方式',modes,cfg.mode,v=>change('pollMode',v))
+ select(el,'統計結果',visibility,cfg.display,v=>change('pollDisplay',v))
+}
+function counts(items,values){
+ const nums=items.map((_,i)=>Number(values?.[i])||0)
+ const total=nums.reduce((a,b)=>a+b,0)
+ return {nums,total}
+}
+function bars(el,items,values,details){
+ const {nums,total}=counts(items,values)
+ el.replaceChildren()
+ const h=document.createElement('strong');h.textContent='合計 '+total+' 票';el.append(h)
+ items.forEach((label,i)=>{
+ const row=document.createElement('div'),bar=document.createElement('div'),fill=document.createElement('div')
+ const pct=100*nums[i]/(total||1)
+ row.textContent=label+'　'+nums[i]+' 票 · '+Math.round(pct)+'%'+(details?.[i]||'')
+ bar.className='bar';fill.style.width=pct+'%';bar.append(fill);row.append(bar);el.append(row)
+ })
+}
+function comments(el,texts){
+ const list=document.createElement('section')
+ const title=document.createElement('strong');title.textContent='其他回覆（'+texts.length+'）';list.append(title)
+ for(const text of texts){const p=document.createElement('p');p.textContent=text;list.append(p)}
+ el.append(list)
+}
+function manual(el,cfg,data,save){
+ const fields=cfg.items.map((item,i)=>{
+ const label=document.createElement('label'),field=document.createElement('input')
+ label.textContent=item;field.type='number';field.min=0;field.max=99999;field.step=1;field.value=data?.votes?.[i]||0
+ label.append(field);el.append(label);return field
+ })
+ const text=document.createElement('textarea')
+ if(cfg.other>=0){
+ text.placeholder='其他回覆，每行一則（選填）';text.maxLength=6000;text.rows=2;text.value=(data?.texts||[]).join('\n');el.append(text)
+ }
+ const btn=document.createElement('button');btn.textContent='更新手動票數';btn.className='hot';el.append(btn)
+ const read=()=>{
+ if(fields.some(f=>!f.reportValidity()))return
+ const votes=fields.map(f=>Number(f.value))
+ const texts=text.value.split('\n').map(t=>t.trim()).filter(Boolean)
+ if(texts.length>(votes[cfg.other]||0))return alert('其他回覆筆數不可超過其他票數。')
+ return {votes,texts}
+ }
+ btn.onclick=async()=>{
+ const data=read();if(!data)return
+ btn.disabled=true
+ try{await save(data)}finally{btn.disabled=false}
+ }
+ let dirty=false
+ for(const field of [...fields,text])field.addEventListener('input',()=>{dirty=true})
+ return {read,btn,get dirty(){return dirty},sync(saved){
+ if(dirty)return
+ fields.forEach((f,i)=>{f.value=saved?.votes?.[i]||0})
+ text.value=(saved?.texts||[]).join('\n')
+ },markSaved(){dirty=false}}
+
+}
+window.Poll={config,settings,manual,bars,comments,counts,modes,visibility}
+})()

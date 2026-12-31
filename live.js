@@ -5,8 +5,124 @@ const path='rooms/'+id,loc=k=>at(path+(k?'/'+k:'')),url=mode=>new URL('live.html
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 if(screenMode){document.body.className='screen';$('full').hidden=false;$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 function qr(url){let q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),p='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))p+='M'+j+' '+i+'h1v1h-1z';return '<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+p+'"/></svg>'}
-const isWall=s=>['cloud','ideas','qa'].includes(s.type)
+const isWall=s=>!s.poll&&['cloud','ideas','qa'].includes(s.type)
 let ownPosts={},liked={},stopPosts,stopLikes
+const isPoll=s=>s?.type==='chart'||s?.poll===true
+function pollConfig(v){
+ const cfg=Poll.config(v.slide)
+ cfg.mode=v.pollMode||cfg.mode;cfg.display=v.pollDisplay||cfg.display
+ return cfg
+}
+function ballot(slots,cfg){
+ let last=null
+ for(let i=0;i<5;i++){
+ const text=slots?.[i]?.text
+ if(typeof text!=='string')continue
+ const idx=text.indexOf('|'),choice=Number(text.slice(0,idx)),reply=text.slice(idx+1).trim()
+ if(idx<1||!Number.isInteger(choice)||!cfg.items[choice]||reply.length>200||choice===cfg.other&&!reply)continue
+ last={choice,reply:choice===cfg.other?reply:''}
+ }
+ return last
+}
+function pollData(d){
+ const v=d.view,cfg=pollConfig(v),key='p'+v.page,manual=d.manual?.[key]
+ const mobile=cfg.items.map(()=>0),texts=[]
+ if(cfg.mode!=='manual')for(const u of Object.keys(d.users||{})){
+ const b=v.slide.poll?ballot(d.responses?.[key]?.[u],cfg):null
+ const i=v.slide.poll?b?.choice:d.answers?.[key]?.[u]?.values?.[0]
+ if(Number.isInteger(i)&&mobile[i]!=null)mobile[i]++
+ if(b?.reply)texts.push(b.reply)
+ }
+ const hand=cfg.items.map((_,i)=>cfg.mode==='phone'?0:manual?.votes?.[i]||0)
+ if(cfg.mode!=='phone')texts.push(...(manual?.texts||[]))
+ const nums=mobile.map((n,i)=>n+hand[i])
+ return {nums,mobile,hand,texts,total:nums.reduce((a,b)=>a+b,0)}
+}
+function publicPoll(v){
+ const cfg=pollConfig(v)
+ return cfg.display!=='private'&&(v.show||cfg.display==='live')
+}
+let currentManual=null
+function pollUI(reset){
+ const v=state,cfg=pollConfig(v),a=$('activity'),out=$('results'),key='p'+v.page
+ const tally=host?pollData(root):summary.poll
+ const match=host||tally?.page===v.page&&tally.round===v.round&&tally.mode===cfg.mode&&tally.display===cfg.display
+ const canSee=host||publicPoll(v)&&match
+ const closed=v.show
+ const enabled=cfg.mode!=='manual'
+ const toggle=(el,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
+ $('sub').textContent=closed?'投票已結束':cfg.mode==='manual'?'請舉手投票。':cfg.mode==='mixed'?'可用手機或舉手投票，請勿重複。':'請選一項並送出。'
+ $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'結束投票':'收卷揭曉'
+ if(reset){
+ currentManual=null
+ a.replaceChildren()
+ const panel=document.createElement('div');panel.className='pollPanel';a.append(panel)
+ if(host){
+ const controls=document.createElement('div');controls.className='pollPanel';panel.append(controls)
+ Poll.settings(controls,{...v.slide,pollMode:cfg.mode,pollDisplay:cfg.display},(k,value)=>{
+ if(currentManual?.dirty){alert('請先按「更新手動票數」再切換。');controls.querySelectorAll('select')[0].value=cfg.mode;controls.querySelectorAll('select')[1].value=cfg.display;return}
+ const changes={[k]:value,showTexts:false}
+ if(!online&&!confirm('目前離線，僅講師端會先更新。請保持此頁開啟，恢復連線後才會同步。繼續切換？')){resetControls();return}
+ if(k==='pollMode'&&value!=='mixed'&&tally.total&&!confirm('只統計所選來源，原票數會保留。切回混合投票可合併計算。確認切換？')){resetControls();return}
+ function resetControls(){pollUI(true)}
+ if(k==='pollMode'&&v.slide.poll)changes['slide/limit']=value==='manual'?0:5
+ const patch={['pollSettings/'+key+'/'+k]:value}
+ for(const [path,val] of Object.entries(changes))patch['view/'+path]=val
+ update(loc(),patch).catch(error)
+ })
+ if(!closed&&cfg.mode!=='phone'){
+ const info=document.createElement('small');info.textContent='請填入各選項的手動總票數。混合模式只補登未用手機投票者。';panel.append(info)
+ currentManual=Poll.manual(panel,cfg,root.manual?.[key],async data=>{
+ if(!online)info.textContent='離線暫存，請勿關閉或重新整理。恢復連線後自動同步。'
+ try{const active=currentManual;await set(loc('manual/'+key),data);active?.markSaved();info.textContent='已更新手動票數。'}catch(e){error(e)}
+ })
+ }
+ }else if(!closed&&student&&enabled){
+ const prior=v.slide.poll?ballot(ownPosts,cfg):null
+ let choice=prior?.choice??mine?.[0]??-1
+ const buttons=cfg.items.map((label,i)=>toggle(panel,String.fromCharCode(65+i)+'　'+label,()=>{choice=i;sync()}))
+ const input=document.createElement('textarea');input.maxLength=200;input.placeholder='請輸入其他內容，請勿填入個資';input.value=prior?.reply||'';panel.append(input)
+ const btn=toggle(panel,'送出投票',async()=>{
+ if(!online)return alert('尚未連線，請稍後重試。')
+ if(choice<0)return
+ const reply=choice===cfg.other?input.value.trim():''
+ if(choice===cfg.other&&!reply){input.focus();return alert('請輸入其他內容。')}
+ btn.disabled=true
+ try{
+ if(v.slide.poll){
+ const slot=[0,1,2,3,4].find(i=>!ownPosts[i])
+ if(slot===undefined)return
+ await set(loc('responses/'+key+'/'+uid+'/'+slot),{round:v.round,text:choice+'|'+reply,token:push(loc('responses')).key})
+ }else await api({page:v.page,round:v.round,v:[choice]})
+ }catch(e){error(e);alert('投票未送出，請確認連線與文字回覆權限。')}finally{sync()}
+ })
+ function sync(){
+ buttons.forEach((b,i)=>b.classList.toggle('on',choice===i))
+ input.hidden=choice!==cfg.other
+ const full=v.slide.poll&&Object.keys(ownPosts).length>=5
+ btn.disabled=choice<0||full
+ btn.textContent=full?'已送出，已達修改上限':(prior||mine)?'已送出 · 更新投票':'送出投票'
+ }
+ sync()
+ }else if(!canSee&&!closed){
+ for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;panel.append(p)}
+ }
+ }
+ if(host&&currentManual&&!closed&&!reset)currentManual.sync(root.manual?.[key])
+ out.replaceChildren();out.className='pollPanel'
+ if(canSee&&tally){
+ if(!host&&!student&&!reset)a.replaceChildren()
+ const details=host&&cfg.mode==='mixed'?tally.nums.map((_,i)=>'（手機 '+tally.mobile[i]+'＋手動 '+tally.hand[i]+'）'):null
+ Poll.bars(out,cfg.items,tally.nums,details)
+ if(closed&&cfg.other>=0){
+ if(host&&tally.texts.length){
+ toggle(out,v.showTexts?'收起其他回覆':(cfg.display==='private'?'僅講師查看其他回覆':'展示其他回覆')+'（'+tally.texts.length+'）',()=>update(loc('view'),{showTexts:!v.showTexts}).catch(error))
+ }
+ if(v.showTexts&&tally.texts?.length)Poll.comments(out,tally.texts)
+ }
+ }else if(closed)out.textContent=cfg.display==='private'?'結果僅講師可見':'統計中…'
+}
+
 function collect(d,page){
  const key='p'+page,s=d.course.slides[page],posts={},sources={}
  let submitted=0
@@ -97,8 +213,10 @@ function draw(){
  let html=host?Object.entries(r.boards).map(([g,b])=>'<p>'+g+' 組　'+r.groups[g]+' 人</p>'+msgs(b)).join(''):msgs(r.board)||'<p>尚無情報</p>'
  if($('board').dataset.old!==html){$('board').innerHTML=html;$('board').dataset.old=html}
  }
- let tag=[r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
- if(tag===last){if(isWall(s))wallUI();return}
+ const poll=isPoll(s)
+ if(poll)$('status').textContent='已報到 '+r.members+' 人'+(host||publicPoll(state)?'　合計 '+r.submitted+' 票':'')
+ let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,r.page+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
@@ -115,6 +233,7 @@ function draw(){
  $('reveal').hidden=t==='plain'
  document.querySelector('[data-c=clear]').hidden=t==='plain'
  if(t==='plain'){a.append(EMSLook.plain(s));return}
+ if(poll)return pollUI(true)
  if(isWall(s))return wallUI()
  draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]
  function choices(){
@@ -162,6 +281,7 @@ function paint(){
  const v=state,z=host?calculate(root):summary
  r={...v,slide:host?spec.slides[v.page]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:Object.values(board).reverse().slice(0,60),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
  if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,Object.values(root.boards?.[g]||{}).reverse().slice(0,60)]))})
+ if(host&&isPoll(v.slide))r.submitted=pollData(root).total
  draw()
  $('ranks').textContent=v.show&&v.scores?.length?'累計平均答對題數　'+v.scores.map(([g,n])=>g+' 組 '+n).join('　·　'):''
 }
@@ -173,16 +293,32 @@ async function control(cmd,to){
  if(cmd==='prev'){if(v.step)next.step--;else j--}
  if(cmd==='jump')j=to
  if(!spec.slides[j])return
- if(j!==v.page)next={...view(spec,j,0,v.round+1),timer:v.timer!==false}
+ if(j!==v.page){
+ next={...view(spec,j,0,v.round+1),timer:v.timer!==false}
+ if(isPoll(next.slide)&&root.pollSettings?.['p'+j]){
+ Object.assign(next,root.pollSettings['p'+j])
+ if(next.slide.poll)next.slide.limit=pollConfig(next).mode==='manual'?0:5
+ }
+ }
  if(cmd==='visibility')next.timer=v.timer===false
  if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
  if(!confirm('清除本頁所有答案？'))return
- await update(loc(),{view:{...view(spec,j,0,v.round+1),timer:v.timer!==false},['answers/p'+j]:null,['responses/p'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
+ const resetView={...view(spec,j,0,v.round+1),timer:v.timer!==false,...root.pollSettings?.['p'+j]}
+ if(resetView.slide.poll)resetView.slide.limit=pollConfig(resetView).mode==='manual'?0:5
+ await update(loc(),{view:resetView,['manual/p'+j]:null,['answers/p'+j]:null,['responses/p'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
  if(s.type==='plain'&&cmd==='reveal')return
- if(cmd==='reveal'&&isWall(s)){next.show=!v.show;next.published=true}else if(cmd==='reveal'){
+ if(cmd==='reveal'&&isPoll(s)){
+ next.show=!v.show;next.showTexts=false
+ if(!v.show&&currentManual?.dirty){
+ const entered=currentManual.read()
+ if(!entered)return
+ await update(loc(),{view:next,['manual/p'+j]:entered});return
+ }
+ }
+ else if(cmd==='reveal'&&isWall(s)){next.show=!v.show;next.published=true}else if(cmd==='reveal'){
  if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until,timer:v.timer!==false}
  else{
  await update(loc('view'),{show:true,closing:true})
@@ -215,9 +351,19 @@ $('csv').onclick=()=>{
  const rows=[['教室','組別','暱稱','頁碼','題目','答案順序或回覆','答對','出現次數','讚數']]
  for(let [k,u] of Object.entries(root.users||{}))spec.slides.forEach((s,i)=>{
  if(!['single','multi','branch','chart','sort'].includes(s.type))return
+ if(s.type==='chart'&&Poll.config(s).other>=0){
+ const b=ballot(root.responses?.['p'+i]?.[k],Poll.config(s))
+ if(b)rows.push([id,u.team,'匿名',i+1,s.title,(b.choice+1)+(b.reply?' · '+b.reply:'')])
+ return
+ }
  const v=root.answers?.['p'+i]?.[k];rows.push([id,u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
  })
  spec.slides.forEach((s,i)=>{
+ if(s.type==='chart'){
+ const data=root.manual?.['p'+i]
+ if(data){Poll.config(s).items.forEach((item,j)=>rows.push([id,'','手動',i+1,s.title,item,'',data.votes?.[j]||0]))
+ for(const text of data.texts||[])rows.push([id,'','手動',i+1,s.title,text])}
+ }
  if(!isWall(s))return
  for(const row of EMSLook.groups(collect(root,i).posts,s.type))rows.push([id,'',s.named?row.names.join('、'):'匿名',i+1,s.title,row.text,'',row.ids.length,s.type==='qa'?row.count:''])
  })
@@ -238,6 +384,15 @@ async function start(){
  root=d;spec=d.course;state=d.view
  let {members,submitted}=calculate(d)
  const z={members,submitted}
+ if(isPoll(state.slide)){
+ const p=pollData(d),cfg=pollConfig(state)
+ z.submitted=0
+ if(publicPoll(state)){
+ z.submitted=p.total
+ z.poll={page:state.page,round:state.round,nums:p.nums,mode:cfg.mode,display:cfg.display}
+ if(state.show&&state.showTexts&&p.texts.length)z.poll.texts=p.texts
+ }
+ }
  if(isWall(state.slide)&&(!state.slide.delayed||state.show||state.published)){
  const {posts}=collect(d,state.page)
  z.wall={page:state.page,round:state.round,...(Object.keys(posts).length?{posts}:{})}
@@ -260,7 +415,7 @@ async function start(){
  $('net').textContent=online?'● 已連線':'重新連線中…'
  state=v
  if(student&&pageKey!==v.page){mine=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
- if(isWall(v.slide)){
+ if(isWall(v.slide)||v.slide.poll){
  stopPosts=listen('responses/p'+v.page+'/'+uid,m=>{ownPosts=m||{};paint()})
  if(v.slide.type==='qa')stopLikes=listen('likes/p'+v.page+'/'+uid,m=>{liked=m||{};paint()})
  }

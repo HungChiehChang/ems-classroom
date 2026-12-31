@@ -153,6 +153,17 @@ function paint(){
  el.value=flag?+!!s[k]:s[k];el.oninput=()=>{s[k]=flag?!!+el.value:+el.value;update()}
  }
  }
+ if(s.type==='chart'){
+ const panel=document.createElement('section');panel.className='pollPanel'
+ Poll.settings(panel,s,(k,v)=>{s[k]=v;update()})
+ const label=document.createElement('label'),check=document.createElement('input')
+ check.type='checkbox';check.checked=Poll.config(s).other>=0
+ check.onchange=()=>{s.other=check.checked;update()}
+ label.append(check,'「其他」開放文字輸入');panel.append(label)
+ const help=document.createElement('small')
+ help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課採手動統計。'
+ panel.append(help);$('form').append(panel)
+ }
  if(s.items)field('items','內容或選項，每行一項',4)
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
  if(s.backs)field('backs','背面，每行對應一張卡',4)

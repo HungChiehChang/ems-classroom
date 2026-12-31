@@ -62,6 +62,42 @@ if(t==='plain'){
  main.append(EMSLook.plain(s));return
 }
 let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
+ if(t==='chart'){
+ const cfg=Poll.config(s)
+ main.innerHTML=title
+ const panel=document.createElement('div');panel.className='pollPanel';main.append(panel)
+ if(student){
+ const hint=document.createElement('small');hint.textContent='單機練習，答案只保存在本裝置。';panel.append(hint)
+ cfg.items.forEach((label,i)=>{
+ const b=document.createElement('button');b.textContent=label;b.classList.toggle('selected',x.picks[0]===i)
+ b.onclick=()=>{x.picks=[i];render()};panel.append(b)
+ })
+ if(cfg.other>=0&&x.picks[0]===cfg.other){
+ const text=document.createElement('textarea');text.maxLength=200;text.placeholder='請輸入其他內容';text.value=x.comment||'';text.oninput=()=>{x.comment=text.value;save()};panel.append(text)
+ }
+ return
+ }
+ const hint=document.createElement('small')
+ hint.textContent=(cfg.display==='private'?'單機共用畫面無法保密，請勿投影講師畫面。':'')+'單機手動統計 · 即時教室設定為'+Poll.modes[cfg.mode]+'／'+Poll.visibility[cfg.display]
+ panel.append(hint)
+ const manual=!x.show&&Poll.manual(panel,cfg,x,data=>{Object.assign(x,data);x.expanded=false;save();render()})
+ function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{fn();save();render()};panel.append(b)}
+ if(manual){
+ manual.btn.textContent='完成統計'
+ manual.btn.onclick=()=>{const data=manual.read();if(!data)return;Object.assign(x,data);x.show=true;x.expanded=false;save();render()}
+ if(cfg.display==='live')panel.oninput=()=>{const fields=[...panel.querySelectorAll('input[type=number]')];x.votes=fields.map(i=>Math.max(0,Math.floor(+i.value||0)));Poll.bars(panel.querySelector('.statBars'),cfg.items,x.votes);save()}
+ }else button('重新輸入',()=>{x.show=false;x.expanded=false})
+ if(cfg.display==='live'||x.show){
+ const area=document.createElement('div');area.className='statBars';panel.append(area)
+ Poll.bars(area,cfg.items,x.votes)
+ if(x.show&&x.texts?.length){
+ button(x.expanded?'收起其他回覆':'展示其他回覆',()=>x.expanded=!x.expanded)
+ if(x.expanded)Poll.comments(panel,x.texts)
+ }
+ }
+ button('清空票數',()=>{x.votes=[];x.texts=[];x.show=x.expanded=false})
+ return
+ }
 if(['cloud','ideas','qa'].includes(t)){
  main.innerHTML=title+'<form id=wallForm><input required placeholder="單機試填，僅本機可見"><button class=hot>送出</button></form><div id=localWall></div>'
  const f=$('#wallForm'),input=f.querySelector('input')
@@ -91,22 +127,18 @@ let correct=JSON.stringify(t==='sort'?x.order:[...x.picks].sort((a,b)=>a-b))===J
 body+=x.show?'<div class=feedback>'+(correct?'答對了':'再核對一下')+'　'+(t==='sort'?'':'答案 '+s.answer.map(i=>String.fromCharCode(65+i)).join('、')+'　')+esc(s.why)+'</div>'+action('重新作答'):action('揭曉答案與解析')
 }
 if(t==='media')body='<div class=row>'+action('▶ 朗讀交班')+action('停止','stop')+'<label>選取音訊或影片<input hidden type=file accept="audio/*,video/*"></label></div><div id=player></div><details><summary>顯示逐字稿</summary>'+esc(s.script)+'</details>'
-if(t==='chart')body=student?opts(items):items.map((v,i)=>'<div class="row vote"><span>'+esc(v)+'</span><input aria-label="'+esc(v)+'" type=number min=0 value="'+(x.votes[i]||0)+'"><div class=bar><div style="width:0"></div></div><output></output></div>').join('')+'<div id=sum></div>'+action('清空票數')
 main.innerHTML=title+'<section class="'+(t==='cards'?'cards':'')+'">'+body+'</section>'
 main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;x.show=false;if(t==='branch')x.path=i;else if(['multi','cards'].includes(t))x.picks=x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i];else x.picks=[i];render()})
 function move(i,j){if(j<0||j>=items.length)return;x.order.splice(j,0,x.order.splice(i,1)[0]);x.show=false;render()}
 main.querySelectorAll('[data-j]').forEach((b,j)=>{b.ondragstart=e=>{drag=j;e.dataTransfer.setData('text/plain',j)};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();move(drag,j)};b.querySelectorAll('button').forEach(v=>v.onclick=()=>move(j,j+Number(v.dataset.m)))})
-if($('#act'))$('#act').onclick=()=>{if(t==='task')return play();if(t==='chart')x.votes=[];else if(t==='branch')delete x.path;else if(x.show){x.show=false;x.picks=[];x.order=items.map((_,i)=>i)}else x.show=true;render()}
+if($('#act'))$('#act').onclick=()=>{if(t==='task')return play();if(t==='branch')delete x.path;else if(x.show){x.show=false;x.picks=[];x.order=items.map((_,i)=>i)}else x.show=true;render()}
 if(t==='media'){
 function load(){let v=media[n]||s.media;if(!v)return;$('#player').innerHTML=v.kind==='video'?'<video controls playsinline></video>':'<audio controls></audio>';$('#player').firstChild.src=v.src}
 $('main input').onchange=e=>{let f=e.target.files[0];if(f){media[n]={src:URL.createObjectURL(f),kind:f.type.split('/')[0]};load()}};load()
 $('#act').onclick=()=>{if(!window.speechSynthesis)return $('details').open=true;let u=new SpeechSynthesisUtterance(s.script);u.lang='zh-TW';u.onerror=()=>{if(s.type==='media'&&$('details'))$('details').open=true};speechSynthesis.cancel();speechSynthesis.speak(u)}
 $('#stop').onclick=()=>window.speechSynthesis?.cancel()
 }
-if(t==='chart'&&!student){
-let ins=[...main.querySelectorAll('input')]
-function update(){x.votes=ins.map(i=>Math.max(0,Math.floor(+i.value||0)));let sum=x.votes.reduce((a,b)=>a+b,0);$('#sum').textContent='合計 '+sum+' 票';ins.forEach((el,i)=>{let pct=Math.round(x.votes[i]*100/(sum||1));el.nextSibling.firstChild.style.width=pct+'%';el.parentNode.lastChild.textContent=pct+'%'});save()}
-ins.forEach(i=>i.oninput=update);update()}
+
 }
 function advance(){if(s.type==='steps'&&x.step<s.items.length){x.step++;render()}else if(n<slides.length-1)go(n+1);else menu()}
 function back(){if(s.type==='steps'&&x.step){x.step--;render()}else go(n-1)}
@@ -114,6 +146,6 @@ function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fre
  dlg.showModal();$('#close').onclick=()=>dlg.close();$('#fresh').onclick=()=>{if(confirm('清除此裝置本課程的作答與進度？')){data={};dlg.close();go(0)}};dlg.querySelectorAll('.entry').forEach((b,i)=>b.onclick=()=>{dlg.close();go(i)})}
 $('#menu').onclick=menu;$('#next').onclick=advance;$('#prev').onclick=back
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
-function keys(e){if(dlg.open||e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;let fn=({ArrowRight:advance,ArrowDown:advance,PageDown:advance,' ':advance,ArrowLeft:back,ArrowUp:back,PageUp:back,t:play,r:reset,m:menu,f:()=>$('#full').click(),Home:()=>go(0),End:()=>go(slides.length-1)})[e.key];if(fn){e.preventDefault();if(!e.repeat)fn()}}
+function keys(e){if(dlg.open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;let fn=({ArrowRight:advance,ArrowDown:advance,PageDown:advance,' ':advance,ArrowLeft:back,ArrowUp:back,PageUp:back,t:play,r:reset,m:menu,f:()=>$('#full').click(),Home:()=>go(0),End:()=>go(slides.length-1)})[e.key];if(fn){e.preventDefault();if(!e.repeat)fn()}}
 window.onkeydown=keys;go(n)
 })().catch(e=>{$('main').textContent='載入失敗，請使用網站伺服器或單檔離線版。'+e})
