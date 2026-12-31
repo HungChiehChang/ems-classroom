@@ -201,3 +201,10 @@ main:has(#source) .grid>section{min-width:0}
 #commands.pollDock .foldTools{gap:5px}
 #commands.pollDock button{padding:.45em .55em}
 #commands.pollDock.folded{width:max-content}
+
+.typeControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #d6dfed;margin-bottom:10px}
+.typeControls select{flex:1 1 145px;min-width:0}
+.typeControls button{background:#363595!important;color:white!important}
+.typeControls button:disabled{opacity:.55;cursor:default}
+.typeControls small{flex-basis:100%;letter-spacing:0}
+.typeControls small:empty{display:none}

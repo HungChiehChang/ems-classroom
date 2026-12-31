@@ -26,7 +26,7 @@ $('cat').oninput=e=>{course.category=e.target.value;update()}
 $('defaultTimer').onclick=()=>{course.timer=course.timer===false;paint()}
 
 const clone=v=>JSON.parse(JSON.stringify(v))
-function validate(c){
+function validate(c,preview=false){
  if(!c?.name||!Array.isArray(c.slides)||!c.slides.length||c.slides.length>200)throw Error('請確認課程名稱及頁數（1 到 200）')
  c.slides.forEach((s,i)=>{
  let a=s.items,l=a?.length,fail=msg=>{throw Error('第 '+(i+1)+' 頁 · '+msg)}
@@ -43,6 +43,7 @@ function validate(c){
  if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
  if(['single','multi','sort'].includes(s.type)){
  let v=s.answer
+ if(preview&&Array.isArray(v)&&!v.length)return
  if(!Array.isArray(v)||!v.length||new Set(v).size!==v.length||v.some(k=>!Number.isInteger(k)||k<0||k>=l)||s.type==='sort'&&v.length!==l||s.type==='single'&&v.length!==1)fail('請確認答案編號及數量')
  }
  })
@@ -56,17 +57,97 @@ function update(){
  $('duration').textContent=course.slides.length+' 頁　／　'+(course.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'
  $('deck').children[n].textContent=(n+1)+' · '+course.slides[n].title
  clearTimeout(timer)
- try{validate(course);$('hint').textContent='';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
+ try{validate({...course,slides:[course.slides[n]]},true);$('hint').textContent=course.slides[n].answer?.length===0?'請在開課前填寫正確答案編號。':'';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
  catch(e){$('hint').textContent=e.message+'，預覽暫停更新。'}
 }
 window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.preferences(),previewChapter:EMSLook.chapter(course.slides,n),previewPage:n+1,previewTotal:course.slides.length,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
+const itemTypes=['steps','single','multi','cards','sort','branch','task','chart']
+const graded=['single','multi','sort']
+const specifics={
+ plain:['blocks','columns'],cover:['label','meta'],media:['script'],
+ cards:['backs'],branch:['paths'],chart:['pollMode','pollDisplay','pollMulti','other']
+}
+for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
+function changeType(s,type){
+ const cache=clone(s.typeCache||{})
+ const {type:from,items,answer,why,typeCache,...shared}=s
+ const keep={}
+ for(const k of specifics[from]||[]){
+ if(k in shared){keep[k]=shared[k];delete shared[k]}
+ }
+ if(['cards','branch'].includes(from)){
+ const k=from==='cards'?'backs':'paths'
+ if(cache.tail?.[k])keep[k]=[...keep[k],...cache.tail[k]]
+ }
+ if(graded.includes(from)){keep.answer=answer||[];keep.why=why||''}
+ cache[from]=keep
+ if(items)cache.items=items
+ const old=cache[type]||{}
+ delete cache[type]
+ const next={...shared,...old,type}
+ if(type==='plain'){
+ next.blocks??=(cache.items||[]).map(heading=>({heading,text:''}))
+ if(!next.blocks.length)next.blocks=[{heading:'',text:''},{heading:'',text:''}]
+ next.columns??=0
+ }
+ if(type==='media')next.script??=cache.items?.join('，')||s.sub||''
+ if(type==='cover'){next.label??='';next.meta??=''}
+ if(['cloud','ideas','qa'].includes(type)){
+ next.limit??=s.limit??(type==='cloud'?3:1)
+ next.maxChars??=type==='cloud'?20:150
+ next.named??=s.named??false;next.delayed??=s.delayed??false
+ }
+ if(itemTypes.includes(type)){
+ const blocks=cache.plain?.blocks||[]
+ const lines=blocks.map(b=>[b.heading,b.text].filter(Boolean).join('｜').replace(/\n/g,' ')).filter(Boolean)
+ next.items=cache.items?.slice()||lines
+ delete cache.items
+ if(!next.items.length)next.items=(s.script||s.sub||'').split(/\r?\n/).filter(x=>x.trim())
+ if(!next.items.length)next.items=['選項 1','選項 2']
+ const a=next.items
+ if(type==='chart')next.pollMulti??=from==='multi'
+ if(['cards','branch'].includes(type)){
+ const k=type==='cards'?'backs':'paths'
+ cache.tail??={}
+ cache.tail[k]=(old[k]||[]).slice(a.length)
+ }
+ if(type==='cards')next.backs=a.map((_,i)=>old.backs?.[i]??'')
+ if(type==='branch')next.paths=a.map((_,i)=>old.paths?.[i]??[''])
+ if(graded.includes(type)){
+ const carry=from!=='sort'&&type!=='sort'&&answer?.length&&(type!=='single'||answer.length===1)
+ next.answer=old.answer??(carry?answer.slice():[])
+ next.why=old.why??why??''
+ }
+ }
+ next.typeCache=cache
+ return next
+}
+function typeControls(s){
+ const panel=document.createElement('section');panel.className='typeControls'
+ const select=document.createElement('select');select.setAttribute('aria-label','更改本頁類型')
+ for(const [key,label] of Object.entries(types))select.add(new Option(label,key))
+ select.value=s.type
+ const apply=document.createElement('button');apply.textContent='套用至本頁';apply.disabled=true
+ const info=document.createElement('small');info.setAttribute('role','status')
+ if(graded.includes(s.type)&&!s.answer?.length)info.textContent='請在下方填寫正確答案編號。'
+ else if(s.typeCache)info.textContent='已保留原類型的專用內容，切換回去即可查看。'
+ select.onchange=()=>{apply.disabled=select.value===s.type;info.textContent=apply.disabled?'':'沿用本頁文字與選項，不新增頁面。'}
+ apply.onclick=()=>{
+ const next=changeType(s,select.value)
+ const pages=course.slides.slice();pages[n]=next
+ if(JSON.stringify({...course,slides:pages}).length>700000){info.textContent='教材空間不足，未變更本頁。';return}
+ course.slides[n]=next;paint()
+ }
+ panel.append(select,apply,info);$('form').append(panel)
+}
+
 function paint(){
  EMSLook.controls($('design'),course.appearance||EMSLook.preferences(),v=>{course.appearance=v;update()})
  $('cat').value=course.category||'';$('defaultTimer').textContent='全份計時器顯示　'+(course.timer===false?'關':'開')
  $('name').value=course.name;$('deck').replaceChildren()
  course.slides.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+' · '+v.title;b.className=n===i?'on':'';b.onclick=()=>{n=i;paint()};$('deck').append(b)})
  $('deck').children[n].scrollIntoView({block:'nearest'})
- let s=course.slides[n];$('page').textContent='編輯第 '+(n+1)+' 頁　／　'+types[s.type];$('form').replaceChildren()
+ let s=course.slides[n];$('page').textContent='編輯第 '+(n+1)+' 頁　／　'+types[s.type];$('form').replaceChildren();typeControls(s)
  function field(k,title,rows=0){
  let l=document.createElement('label'),el=document.createElement(rows?'textarea':'input')
  l.textContent=title;if(rows)el.rows=rows
@@ -75,6 +156,7 @@ function paint(){
  el.oninput=()=>{let v=el.value
  s[k]=k==='seconds'?+v:k==='paths'?v.split('\n').map(p=>p.split('｜')):k==='answer'?v.split(/[,，、 ]+/).map(i=>+i-1):['items','backs'].includes(k)?v.split('\n'):v
  if(k==='answer'&&s.type==='multi')s[k].sort((a,b)=>a-b)
+ if(k==='answer')$('form').querySelector('.typeControls small').textContent=''
  update()}
  l.append(el);$('form').append(l)
  }
@@ -167,7 +249,7 @@ function paint(){
  check.onchange=()=>{s.other=check.checked;update()}
  label.append(check,'「其他」開放文字輸入');panel.append(label)
  const help=document.createElement('small')
- help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課採手動統計。'
+ help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課如需輸入票數，請選手動輸入或點選手動補票。'
  panel.append(help);$('form').append(panel)
  }
  if(s.items)field('items','內容或選項，每行一項',4)

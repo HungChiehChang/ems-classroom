@@ -83,12 +83,21 @@ function pollUI(reset){
  for(const [path,val] of Object.entries(changes))patch['view/'+path]=val
  update(loc(),patch).catch(error)
  })
- if(!closed&&cfg.mode!=='phone'){
+ if(!closed&&cfg.mode!=='manual'){
+ const list=document.createElement('div');list.className='pollOptions'
+ for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;list.append(p)}
+ panel.append(list)
+ }
+ function manualEntry(){
  const info=document.createElement('small');info.textContent='請填入各選項的手動總票數。混合模式只補登未用手機投票者。';panel.append(info)
  currentManual=Poll.manual(panel,cfg,root.manual?.[key],async data=>{
  if(!online)info.textContent='離線暫存，請勿關閉或重新整理。恢復連線後自動同步。'
  try{const active=currentManual;await set(loc('manual/'+key),data);active?.markSaved();info.textContent='已更新手動票數。'}catch(e){error(e)}
  })
+ }
+ if(!closed&&cfg.mode==='manual')manualEntry()
+ if(!closed&&cfg.mode==='mixed'){
+ const supplement=toggle(panel,'手動補票',()=>{supplement.remove();panel.querySelector('.pollOptions')?.remove();manualEntry()})
  }
  }else if(voting){
  let choices=[...(prior?.choices||mine||[])]

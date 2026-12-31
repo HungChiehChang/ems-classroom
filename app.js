@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s),esc=v=>String(v).replaceAll('&','&amp;').re
 ;(async()=>{
 const preview=window.parent!==window&&location.search.includes("preview"),c=preview?parent.pageForPreview():window.embedded||await(await fetch('course.json')).json(),slides=c.slides,student=new URLSearchParams(location.search).has('student'),key=c.id+(student?'S':'T'),main=$('main'),dlg=$('dialog')
 EMSLook.apply(c.appearance||EMSLook.preferences())
-let data={},n=0,s,x,popup,end=0,left=0,drag,url=c.studentUrl||(/^https?:/.test(location.protocol)?new URL('?student=1',location.href).href:''),media={}
+let manualPage=null,data={},n=0,s,x,popup,end=0,left=0,drag,url=c.studentUrl||(/^https?:/.test(location.protocol)?new URL('?student=1',location.href).href:''),media={}
 try{data=JSON.parse(localStorage.getItem(key))||{};n=slides[data.page]?data.page:0}catch{}
 const save=()=>{if(preview||window.samplePreview)return;data.page=n;try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
 if(!preview&&!student&&!window.embedded){let b=document.createElement('button');b.textContent='編輯';b.onclick=()=>location.href='editor.html';$('footer').prepend(b)}
@@ -30,6 +30,7 @@ tick()
 $('#notes').onclick=()=>{popup=window.open('','','width=670,height=660');if(!popup)return alert('請允許彈出式視窗');popup.document.title='講師筆記';popup.document.body.style='background:#09203b;color:white;font:24px/1.6 sans-serif;padding:25px';popup.onkeydown=keys;sync()}
 function go(i){
 if(!slides[i])return
+ if(i!==n)manualPage=null
 window.speechSynthesis?.cancel();n=i;s=slides[i];x=data[n]??={step:0,picks:[],order:(s.items||[]).map((_,i)=>i),votes:[]}
 reset();render();main.scrollTop=0;sync()
 }
@@ -71,14 +72,20 @@ let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
  const cfg=Poll.config(s)
  main.innerHTML=title
  const panel=document.createElement('div');panel.className='pollPanel';main.append(panel)
- if(student){
- const hint=document.createElement('small');hint.textContent='單機練習，答案只保存在本裝置。';panel.append(hint)
+ const entering=cfg.mode==='manual'||manualPage===s
+ if(student||cfg.mode==='phone'||(!entering&&!x.show)){
+ const hint=document.createElement('small');hint.textContent=cfg.multi?'複選':'單選';panel.append(hint)
+ if(!student)clearVotes.hidden=true
  cfg.items.forEach((label,i)=>{
  const b=document.createElement('button');b.textContent=label;b.classList.toggle('selected',x.picks.includes(i))
  b.onclick=()=>{x.picks=cfg.multi?(x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i]):[i];render()};panel.append(b)
  })
  if(cfg.other>=0&&x.picks.includes(cfg.other)){
  const text=document.createElement('textarea');text.maxLength=200;text.placeholder='請輸入其他內容';text.value=x.comment||'';text.oninput=()=>{x.comment=text.value;save()};panel.append(text)
+ }
+ if(!student&&cfg.mode==='mixed'){
+ const supplement=document.createElement('button');supplement.textContent='手動補票'
+ supplement.onclick=()=>{manualPage=s;render()};panel.append(supplement)
  }
  return
  }
@@ -88,6 +95,7 @@ let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
  const manual=!x.show&&Poll.manual(panel,cfg,x,data=>{Object.assign(x,data);x.expanded=false;save();render()})
  function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{fn();save();render()};panel.append(b)}
  if(manual){
+ if(cfg.mode==='mixed')button('返回選項',()=>{manualPage=null})
  manual.btn.textContent='完成統計'
  manual.btn.onclick=()=>{const data=manual.read();if(!data)return;Object.assign(x,data);x.show=true;x.expanded=false;save();render()}
  }else button('重新輸入',()=>{x.show=false;x.expanded=false})
@@ -126,7 +134,7 @@ if(t==='cards')body=items.map((v,i)=>'<button data-i="'+i+'" class="'+(x.picks.i
 if(t==='branch')body=x.path==null?opts(items):rows(s.paths[x.path])+action('返回決策點')
 if(t==='single'||t==='multi')body=opts(items)
 if(t==='sort')body=x.order.map((i,j)=>'<div class=item draggable=true data-j="'+j+'">'+(j+1)+'　<span>'+esc(items[i])+'</span><button data-m="-1">↑</button><button data-m="1">↓</button></div>').join('')
-if(['single','multi','sort'].includes(t)){
+if(['single','multi','sort'].includes(t)&&s.answer?.length){
 let correct=JSON.stringify(t==='sort'?x.order:[...x.picks].sort((a,b)=>a-b))===JSON.stringify(s.answer)
 body+=x.show?'<div class=feedback>'+(correct?'答對了':'再核對一下')+'　'+(t==='sort'?'':'答案 '+s.answer.map(i=>String.fromCharCode(65+i)).join('、')+'　')+esc(s.why)+'</div>'+action('重新作答'):action('揭曉答案與解析')
 }
