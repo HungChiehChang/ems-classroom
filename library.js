@@ -1,4 +1,4 @@
-import {at,auth,get,login,set} from './cloud.js'
+import {at,auth,get,login,set,onValue} from './cloud.js'
 import {runTransaction} from './sdk/database.js'
 const prefix='ems31.',copy=x=>JSON.parse(JSON.stringify(x))
 export let uid='',online=false
@@ -18,6 +18,13 @@ export async function read(id){
  if(!v)throw Error('找不到教材，請確認講師登入或連線。')
  return v
 }
+async function transaction(ref,fn){
+ let stop
+ try{
+ await new Promise((resolve,reject)=>{stop=onValue(ref,()=>resolve(),reject)})
+ return await runTransaction(ref,fn,{applyLocally:false})
+ }finally{stop?.()}
+}
 export async function write(id,course,rev=0,local=false){
  const payload=JSON.stringify(course)
  if(payload.length>700000)throw Error('教材過大，請拆分後儲存')
@@ -36,12 +43,27 @@ export async function write(id,course,rev=0,local=false){
  const node=at(path()+'/'+id)
  const prev=(await get(node)).val()
  if((prev?.rev||0)===rev){
- const result=await runTransaction(node,old=>next(old||prev),{applyLocally:false})
+ const result=await transaction(node,old=>next(old))
  if(result.committed)v=result.snapshot.val()
  }
  }
  if(!v)throw Error('另一視窗已更新教材，請匯出 JSON 後重新載入')
  return v
+}
+export async function erase(id,rev,local){
+ if(!/^[a-f0-9-]+$/.test(id)||!Number.isInteger(rev)||rev<1)throw Error('教材編號或版本錯誤')
+ const stale='教材已變更或已刪除，請重新整理後再確認。'
+ if(local){
+ const current=JSON.parse(localStorage.getItem(key(id))||'null')
+ if(current?.rev!==rev)throw Error(stale)
+ localStorage.removeItem(key(id));return
+ }
+ if(!online||!uid||auth.currentUser?.uid!==uid)throw Error('請重新登入講師帳號')
+ const ref=at(path()+'/'+id)
+ const snapshot=await get(ref)
+ if(snapshot.val()?.rev!==rev)throw Error(stale)
+ const result=await transaction(ref,old=>old?.rev===rev?null:undefined)
+ if(!result.committed)throw Error(stale)
 }
 export async function add(c,local=!online){return write(crypto.randomUUID(),copy(c),0,local)}
 export function isLocal(id){return !!localStorage[key(id)]}

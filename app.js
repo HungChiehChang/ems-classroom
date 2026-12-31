@@ -6,6 +6,7 @@ let data={},n=0,s,x,popup,end=0,left=0,drag,url=c.studentUrl||(/^https?:/.test(l
 try{data=JSON.parse(localStorage.getItem(key))||{};n=slides[data.page]?data.page:0}catch{}
 const save=()=>{if(preview||window.samplePreview)return;data.page=n;try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
 if(!preview&&!student&&!window.embedded){let b=document.createElement('button');b.textContent='編輯';b.onclick=()=>location.href='editor.html';$('footer').prepend(b)}
+EMSLook.fold($('footer'))
 $('#brand').textContent=document.title=c.name
 $('#notes').hidden=student
 function tick(){
@@ -60,7 +61,7 @@ if(t==='plain'){
  main.innerHTML='<h1>'+esc(s.title)+'</h1><p style="white-space:pre-line">'+esc(s.sub||'')+'</p>'
  main.append(EMSLook.plain(s));return
 }
-let title='<small>'+({...EMSLook.labels,join:'活動入口',media:'聆聽練習',single:'單選題',multi:'複選題',steps:'逐項揭露',branch:'情境決策',sort:'排序練習',cards:'線索翻牌',task:'限時任務',chart:'課堂投票'}[t]||'') +'</small><h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
+let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
 if(['cloud','ideas','qa'].includes(t)){
  main.innerHTML=title+'<form id=wallForm><input required placeholder="單機試填，僅本機可見"><button class=hot>送出</button></form><div id=localWall></div>'
  const f=$('#wallForm'),input=f.querySelector('input')

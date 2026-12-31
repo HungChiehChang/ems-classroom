@@ -78,13 +78,12 @@ function paint(){
  update()}
  l.append(el);$('form').append(l)
  }
- field('chapter','章節名稱')
+ field('chapter','章節名稱（可留白）')
  const all=document.createElement('button')
  all.type='button';all.textContent='章節名稱套用整份教材'
  all.onclick=()=>{
  const name=(s.chapter||'').trim()
- if(!name)return alert('請先填寫章節名稱')
- if(confirm('將全部 '+course.slides.length+' 頁的章節名稱改為「'+name+'」？原有章節名稱將被取代。')){
+ if(confirm(name?'將全部 '+course.slides.length+' 頁的章節名稱改為「'+name+'」？原有章節名稱將被取代。':'清除全部 '+course.slides.length+' 頁的章節名稱與章節序號？')){
  course.slides.forEach(page=>page.chapter=name);paint()
  }}
  $('form').append(all)
@@ -169,8 +168,8 @@ $('copy').onclick=()=>insert(course.slides[n])
 $('add').onclick=()=>{
  const type=$('type').value
  if(type==='plain')return insert({type,chapter:course.slides[n].chapter||'',seconds:60,title:'新投影片',sub:'',note:'',columns:0,blocks:[{heading:'',text:''},{heading:'',text:''}]})
- if(['cloud','ideas','qa'].includes(type))return insert({type,chapter:'課堂互動',seconds:120,title:{cloud:'想到院前救護，你會想到哪些關鍵字？',ideas:'哪一次交班讓你印象深刻？',qa:'你還想問什麼？'}[type],sub:type==='cloud'?'每次送出一個關鍵字。':'請勿輸入可辨識病人的資訊。',note:'',limit:type==='cloud'?3:1,maxChars:type==='cloud'?20:150,named:false,delayed:false})
- insert({...base.slides.find(s=>s.type===$('type').value),title:'新投影片',note:''})}
+ if(['cloud','ideas','qa'].includes(type))return insert({type,chapter:course.slides[n].chapter||'',seconds:120,title:{cloud:'想到院前救護，你會想到哪些關鍵字？',ideas:'哪一次交班讓你印象深刻？',qa:'你還想問什麼？'}[type],sub:type==='cloud'?'每次送出一個關鍵字。':'請勿輸入可辨識病人的資訊。',note:'',limit:type==='cloud'?3:1,maxChars:type==='cloud'?20:150,named:false,delayed:false})
+ insert({...base.slides.find(s=>s.type===$('type').value),chapter:course.slides[n].chapter||'',title:'新投影片',note:''})}
 $('remove').onclick=()=>{if(course.slides.length>1&&confirm('刪除此頁？')){course.slides.splice(n,1);n=Math.max(0,n-1);paint()}}
 $('restore').onclick=()=>{if(confirm('以原始課程覆蓋草稿？')){course=clone(base);n=0;paint()}}
 $('importBtn').onclick=()=>$('file').click()

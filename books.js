@@ -27,6 +27,13 @@ function show(){
  button(nav,'重新命名',async()=>{let name=prompt('教材名稱',c.name)?.trim();if(name){await lib.write(b.id,{...c,name},b.rev,local);await load()}})
  button(nav,'複製',async()=>{await lib.add({...c,name:c.name+'（副本）'});await load()})
  if(local&&lib.online)button(nav,'存到雲端',async()=>{await lib.add(c,false);await load();$('msg').textContent='已另存雲端副本，原本機版仍保留。'})
+ button(nav,'刪除教材',async()=>{
+ const place=local?'本機':'雲端'
+ if(!confirm('永久刪除'+place+'教材「'+c.name+'」及所有歷史版本？此操作無法復原。已開的教室會保留。'))return
+ await lib.erase(b.id,b.rev,local)
+ row.remove();await load()
+ $('msg').textContent='已刪除'+place+'教材「'+c.name+'」。'
+ }).className='eraseBook'
  if(b.history?.length){
  let d=node(row,'details','');node(d,'summary','版本紀錄與還原')
  for(let v of b.history){let past=JSON.parse(v.payload);button(d,date(v.updated)+' · '+past.name+' · 還原',async()=>{if(confirm('還原此版本並保留目前版本？')){await lib.write(b.id,past,b.rev,local);await load()}})}

@@ -146,3 +146,13 @@ article .plainGrid{font-size:1.55cqw}
 article .plainGrid .slidePicture{height:13cqw}
 #layout:has(.plainGrid) #sub{white-space:pre-line}
 @media(max-width:680px) and (orientation:portrait){.plainGrid{grid-template-columns:1fr}article .plainGrid{font-size:16px}article .plainGrid .slidePicture{height:28vh}}
+
+.foldTools{display:flex;align-items:center;gap:inherit;flex:1;min-width:0;flex-wrap:wrap}
+article footer,#commands{flex-wrap:nowrap}
+article footer.folded{border-color:transparent}
+.foldToggle{flex:none;min-width:2.5em;min-height:2.25em;border-radius:50%;line-height:1}
+article footer .foldToggle{padding:.3em;min-width:2.25em}
+article footer #prev{margin-left:auto}
+body:not(:has(article)) button.eraseBook{color:#a41d35;background:#fff;border-color:#eac4cc}
+body:not(:has(article)) button.eraseBook:hover{background:#ffedf0}
+#layout #chapter:empty{display:none}

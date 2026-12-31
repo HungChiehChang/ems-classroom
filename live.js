@@ -106,7 +106,7 @@ function draw(){
  $('note').hidden=false;$('note').textContent='講師筆記　'+s.note
  $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
  }
- $('chapter').textContent=r.chapterLabel??s.chapter
+ $('chapter').textContent=r.chapterLabel??s.chapter??''
  document.querySelector('#layout .slidePicture')?.remove()
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)
@@ -193,6 +193,7 @@ async function control(cmd,to){
  await set(loc('view'),next)
 }
 function cmd(c,to){control(c,to).catch(error)}
+if(host)EMSLook.fold($('commands'))
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c))
 $('titles').onchange=e=>cmd('jump',+e.target.value)
 if(host||screenMode)window.onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}

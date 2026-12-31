@@ -155,7 +155,28 @@ function plain(s){
  }
  return grid
 }
-window.EMSLook={chapter,plain,today,resize,picture,apply,preferences,controls,original}
+function fold(row){
+ const toggle=document.createElement('button'),tools=document.createElement('div')
+ toggle.className='foldToggle';toggle.type='button'
+ tools.className='foldTools';tools.id='slideTools'
+ tools.append(...row.childNodes);row.append(toggle,tools)
+ toggle.setAttribute('aria-controls',tools.id)
+ function show(open){
+ tools.hidden=!open
+ toggle.textContent=open?'◀':'▶'
+ toggle.setAttribute('aria-expanded',String(open))
+ toggle.title=open?'收起控制列':'展開控制列'
+ toggle.setAttribute('aria-label',toggle.title)
+ row.classList.toggle('folded',!open)
+ }
+ const key='ems.controls.'+(row.id||'slides')
+ toggle.onclick=()=>{show(tools.hidden);try{sessionStorage.setItem(key,tools.hidden?'closed':'open')}catch{}}
+ toggle.onkeydown=e=>{if(e.key===' '||e.key==='Enter')e.stopPropagation()}
+ let open=true
+ try{open=sessionStorage.getItem(key)!=='closed'}catch{}
+ show(open)
+}
+window.EMSLook={fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 
