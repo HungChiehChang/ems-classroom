@@ -76,9 +76,10 @@ let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
  if(student||cfg.mode==='phone'||(!entering&&!x.show)){
  const hint=document.createElement('small');hint.textContent=cfg.multi?'複選':'單選';panel.append(hint)
  if(!student)clearVotes.hidden=true
+ const list=Poll.optionList(panel,student?1:cfg.columns)
  cfg.items.forEach((label,i)=>{
  const b=document.createElement('button');b.textContent=label;b.classList.toggle('selected',x.picks.includes(i))
- b.onclick=()=>{x.picks=cfg.multi?(x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i]):[i];render()};panel.append(b)
+ b.onclick=()=>{x.picks=cfg.multi?(x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i]):[i];render()};list.append(b)
  })
  if(cfg.other>=0&&x.picks.includes(cfg.other)){
  const text=document.createElement('textarea');text.maxLength=200;text.placeholder='請輸入其他內容';text.value=x.comment||'';text.oninput=()=>{x.comment=text.value;save()};panel.append(text)

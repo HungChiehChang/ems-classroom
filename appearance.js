@@ -221,7 +221,7 @@ function config(s){
  const index=otherIndex(s),enabled=s.other??(index>=0)
  const items=[...s.items]
  if(enabled&&index<0)items.push('其他')
- return {items,multi:s.pollMulti===true,other:enabled?(index<0?items.length-1:index):-1,mode:s.pollMode||'phone',display:s.pollDisplay||'closed'}
+ return {items,multi:s.pollMulti===true,other:enabled?(index<0?items.length-1:index):-1,columns:Number(s.pollColumns)===2?2:1,mode:s.pollMode||'phone',display:s.pollDisplay||'closed'}
 }
 function select(parent,label,options,value,change){
  const el=document.createElement('label'),sel=document.createElement('select')
@@ -234,6 +234,13 @@ function settings(el,s,change){
  const cfg=config(s)
  select(el,'投票方式',modes,cfg.mode,v=>change('pollMode',v))
  select(el,'統計結果',visibility,cfg.display,v=>change('pollDisplay',v))
+ select(el,'投影選項排版',{1:'單欄',2:'雙欄'},cfg.columns,v=>change('pollColumns',Number(v)))
+}
+function optionList(panel,columns){
+ const list=document.createElement('div')
+ list.className=columns===2?'pollOptions twoColumns':'pollOptions'
+ panel.append(list)
+ return list
 }
 function counts(items,values){
  const nums=items.map((_,i)=>Number(values?.[i])||0)
@@ -261,10 +268,11 @@ function comments(el,texts){
  el.append(list)
 }
 function manual(el,cfg,data,save){
+ const list=optionList(el,cfg.columns)
  const fields=cfg.items.map((item,i)=>{
  const label=document.createElement('label'),field=document.createElement('input')
  label.textContent=item;field.type='number';field.min=0;field.max=99999;field.step=1;field.value=data?.votes?.[i]||0
- label.append(field);el.append(label);return field
+ label.append(field);list.append(label);return field
  })
  const text=document.createElement('textarea')
  if(cfg.other>=0){
@@ -292,5 +300,5 @@ function manual(el,cfg,data,save){
  },markSaved(){dirty=false}}
 
 }
-window.Poll={config,settings,manual,bars,comments,counts,modes,visibility}
+window.Poll={optionList,config,settings,manual,bars,comments,counts,modes,visibility}
 })()

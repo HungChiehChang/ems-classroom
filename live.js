@@ -10,7 +10,7 @@ let ownPosts={},liked={},stopPosts,stopLikes
 const isPoll=s=>s?.type==='chart'||s?.poll===true
 function pollConfig(v){
  const cfg=Poll.config(v.slide)
- cfg.mode=v.pollMode||cfg.mode;cfg.display=v.pollDisplay||cfg.display
+ cfg.mode=v.pollMode||cfg.mode;cfg.display=v.pollDisplay||cfg.display;cfg.columns=v.pollColumns??cfg.columns
  return cfg
 }
 function validChoices(values,cfg){
@@ -66,15 +66,19 @@ function pollUI(reset){
  const toggle=(el,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
  $('sub').textContent=canSee?(cfg.multi?'複選統計 · 百分比按總票數計算':'投票統計'):closed?'投票已結束':!enabled?'請舉手投票。':voting||!student?(cfg.multi?'複選':'單選')+(cfg.mode==='mixed'?' · 請勿重複舉手':''):''
  $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'統計（僅講師）':'統計／公開'
+ function showOptions(panelForOptions){
+ const list=Poll.optionList(panelForOptions,student?1:cfg.columns)
+ for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;list.append(p)}
+ }
  if(reset){
  currentManual=null
  a.replaceChildren()
  const panel=document.createElement('div');panel.className='pollPanel';a.append(panel)
  if(host){
  const controls=document.createElement('div');controls.className='pollPanel';panel.append(controls)
- Poll.settings(controls,{...v.slide,pollMode:cfg.mode,pollDisplay:cfg.display},(k,value)=>{
- if(currentManual?.dirty){alert('請先按「更新手動票數」再切換。');controls.querySelectorAll('select')[0].value=cfg.mode;controls.querySelectorAll('select')[1].value=cfg.display;return}
- const changes={[k]:value,showTexts:false,published:false}
+ Poll.settings(controls,{...v.slide,pollMode:cfg.mode,pollDisplay:cfg.display,pollColumns:cfg.columns},(k,value)=>{
+ if(currentManual?.dirty){alert('請先按「更新手動票數」再切換。');controls.querySelectorAll('select')[0].value=cfg.mode;controls.querySelectorAll('select')[1].value=cfg.display;controls.querySelectorAll('select')[2].value=cfg.columns;return}
+ const changes=k==='pollColumns'?{pollColumns:value}:{[k]:value,showTexts:false,published:false}
  if(!online&&!confirm('目前離線，僅講師端會先更新。請保持此頁開啟，恢復連線後才會同步。繼續切換？')){resetControls();return}
  if(k==='pollMode'&&value!=='mixed'&&tally.total&&!confirm('只統計所選來源，原票數會保留。切回混合投票可合併計算。確認切換？')){resetControls();return}
  function resetControls(){pollUI(true)}
@@ -83,11 +87,7 @@ function pollUI(reset){
  for(const [path,val] of Object.entries(changes))patch['view/'+path]=val
  update(loc(),patch).catch(error)
  })
- if(!closed&&cfg.mode!=='manual'){
- const list=document.createElement('div');list.className='pollOptions'
- for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;list.append(p)}
- panel.append(list)
- }
+ if(!closed&&cfg.mode!=='manual')showOptions(panel)
  function manualEntry(){
  const info=document.createElement('small');info.textContent='請填入各選項的手動總票數。混合模式只補登未用手機投票者。';panel.append(info)
  currentManual=Poll.manual(panel,cfg,root.manual?.[key],async data=>{
@@ -128,7 +128,7 @@ function pollUI(reset){
  }
  sync()
  }else if(!closed&&!canSee&&(!student||!enabled)){
- for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;panel.append(p)}
+ showOptions(panel)
  }
  }
  if(host&&currentManual&&!closed&&!reset)currentManual.sync(root.manual?.[key])
@@ -252,7 +252,7 @@ function draw(){
  if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
  if(poll)$('status').textContent=student?'':'已報到 '+r.members+' 人'+(host||publicPoll(state)?'　合計 '+r.submitted+' 票':'')
- let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,r.page+1,r.total)
  last=tag;window.speechSynthesis?.cancel()

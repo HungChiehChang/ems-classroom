@@ -65,7 +65,7 @@ const itemTypes=['steps','single','multi','cards','sort','branch','task','chart'
 const graded=['single','multi','sort']
 const specifics={
  plain:['blocks','columns'],cover:['label','meta'],media:['script'],
- cards:['backs'],branch:['paths'],chart:['pollMode','pollDisplay','pollMulti','other']
+ cards:['backs'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
 function changeType(s,type){
