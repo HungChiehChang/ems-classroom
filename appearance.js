@@ -131,7 +131,31 @@ function picture(s){
  img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();img.click()}}
  return img
 }
-window.EMSLook={today,resize,picture,apply,preferences,controls,original}
+function chapter(slides,n){
+ let count=0,last=''
+ for(let i=0;i<=n;i++){
+ const name=(slides[i].chapter||'').trim()
+ if(name&&name!==last)count++
+ last=name
+ }
+ return last?'第 '+count+' 章　'+last:''
+}
+function plain(s){
+ const grid=document.createElement('div');grid.className='plainGrid'
+ const blocks=s.blocks.filter(b=>b.heading||b.text||b.picture)
+ const cols=[1,2,3,4].includes(s.columns)?s.columns:blocks.length===4?2:Math.min(3,blocks.length)
+ grid.style.setProperty('--cols',Math.max(1,cols))
+ for(const b of blocks){
+ const box=document.createElement('div'),img=picture({...b,caption:b.heading||b.text||'投影片圖片'})
+ if(img)box.append(img)
+ for(const [k,tag] of [['heading','strong'],['text','div']]){
+ if(b[k]){const el=document.createElement(tag);el.textContent=b[k];box.append(el)}
+ }
+ grid.append(box)
+ }
+ return grid
+}
+window.EMSLook={chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 

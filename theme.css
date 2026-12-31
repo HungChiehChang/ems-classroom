@@ -138,3 +138,11 @@ article #wallForm input{min-width:0}
 .footOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;border-top:1px solid #d4e2f5;margin-top:12px;padding-top:12px}
 .footOptions input,.footOptions select{width:100%;min-width:0;height:40px;padding:5px}
 @media(max-width:540px){.footDate,.footPage{font-size:2.6vw}.footCredit{max-width:55%;font-size:min(2.9vw,14px)}}
+
+.plainGrid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:1.1em;margin:1em 0;text-align:left;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5}
+.plainGrid strong{display:block;color:#333486;font-size:1.1em;margin-bottom:.32em}
+article .plainGrid{font-size:1.55cqw}
+.plainGrid .slidePicture,#layout .plainGrid .slidePicture{display:block;float:none;width:100%;height:clamp(110px,22vh,330px);margin:0 auto .6em;object-fit:contain}
+article .plainGrid .slidePicture{height:13cqw}
+#layout:has(.plainGrid) #sub{white-space:pre-line}
+@media(max-width:680px) and (orientation:portrait){.plainGrid{grid-template-columns:1fr}article .plainGrid{font-size:16px}article .plainGrid .slidePicture{height:28vh}}

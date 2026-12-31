@@ -28,12 +28,16 @@ if(ready()){
 const resume=new URLSearchParams(location.search).get('resume')
 if(resume&&auth?.currentUser&&!auth.currentUser.isAnonymous)openRoom(resume,'host')
 
-const types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
+const types={plain:'一般投影片（圖文）',cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
 function validate(c){
  if(!c?.name||!Array.isArray(c.slides)||!c.slides.length||c.slides.length>200)throw Error('請確認課程名稱及頁數（1 到 200）')
  c.slides.forEach((s,i)=>{
  let a=s.items,l=a?.length,fail=msg=>{throw Error('第 '+(i+1)+' 頁 · '+msg)}
  if(!Object.hasOwn(types,s.type)||!s.title?.trim()||!Number.isInteger(s.seconds)||s.seconds<=0||s.seconds>86400)fail('請確認標題、類型及秒數')
+ if(s.type==='plain'){
+ if(!Array.isArray(s.blocks)||!s.blocks.length||s.blocks.some(b=>!b||typeof b!=='object'))fail('請至少保留一項圖文')
+ return
+ }
  if(['cloud','ideas','qa'].includes(s.type)){
  if(!Number.isInteger(s.limit)||s.limit<1||s.limit>5||!Number.isInteger(s.maxChars)||s.maxChars<1||s.maxChars>300)fail('請確認作答數與字數限制')
  return

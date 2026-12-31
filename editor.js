@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
+const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={plain:'一般投影片（圖文）',cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
 let course,base,n=0,timer,lib,record,saveTimer,saving=false,dirty=false,local=false
 const book=window.pack?null:new URLSearchParams(location.search).get('book')
 if(window.pack)$('lib').hidden=true
@@ -31,6 +31,10 @@ function validate(c){
  c.slides.forEach((s,i)=>{
  let a=s.items,l=a?.length,fail=msg=>{throw Error('第 '+(i+1)+' 頁 · '+msg)}
  if(!Object.hasOwn(types,s.type)||!s.title?.trim()||!Number.isInteger(s.seconds)||s.seconds<=0||s.seconds>86400)fail('請確認標題、類型及秒數')
+ if(s.type==='plain'){
+ if(!Array.isArray(s.blocks)||!s.blocks.length||s.blocks.some(b=>!b||typeof b!=='object'))fail('請至少保留一項圖文')
+ return
+ }
  if(['cloud','ideas','qa'].includes(s.type)){
  if(!Number.isInteger(s.limit)||s.limit<1||s.limit>5||!Number.isInteger(s.maxChars)||s.maxChars<1||s.maxChars>300)fail('請確認作答數與字數限制')
  return
@@ -55,10 +59,10 @@ function update(){
  try{validate(course);$('hint').textContent='';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
  catch(e){$('hint').textContent=e.message+'，預覽暫停更新。'}
 }
-window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.preferences(),previewPage:n+1,previewTotal:course.slides.length,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
+window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.preferences(),previewChapter:EMSLook.chapter(course.slides,n),previewPage:n+1,previewTotal:course.slides.length,id:'emsPreview'+Date.now(),slides:[course.slides[n]]})
 function paint(){
  EMSLook.controls($('design'),course.appearance||EMSLook.preferences(),v=>{course.appearance=v;update()})
- $('cat').value=course.category||'';$('defaultTimer').textContent='計時器顯示　'+(course.timer===false?'關':'開')
+ $('cat').value=course.category||'';$('defaultTimer').textContent='全份計時器顯示　'+(course.timer===false?'關':'開')
  $('name').value=course.name;$('deck').replaceChildren()
  course.slides.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+' · '+v.title;b.className=n===i?'on':'';b.onclick=()=>{n=i;paint()};$('deck').append(b)})
  $('deck').children[n].scrollIntoView({block:'nearest'})
@@ -74,12 +78,53 @@ function paint(){
  update()}
  l.append(el);$('form').append(l)
  }
- field('chapter','章節');field('title','主標題',2);field('sub','引導文字',2);field('seconds','計時秒數')
- const select=document.createElement('select')
- for(const [k,v] of [['auto','跟隨全課設定'],['on','開'],['off','關']])select.add(new Option(v,k))
- select.value=s.timer==null?'auto':s.timer?'on':'off'
- select.onchange=()=>{if(select.value==='auto')delete s.timer;else s.timer=select.value==='on';update()}
- const label=document.createElement('label');label.textContent='本頁計時器顯示';label.append(select);$('form').append(label)
+ field('chapter','章節名稱')
+ const all=document.createElement('button')
+ all.type='button';all.textContent='章節名稱套用整份教材'
+ all.onclick=()=>{
+ const name=(s.chapter||'').trim()
+ if(!name)return alert('請先填寫章節名稱')
+ if(confirm('將全部 '+course.slides.length+' 頁的章節名稱改為「'+name+'」？原有章節名稱將被取代。')){
+ course.slides.forEach(page=>page.chapter=name);paint()
+ }}
+ $('form').append(all)
+ field('title','主標題',2);field('sub',s.type==='plain'?'內文（選填）':'引導文字',2);field('seconds','計時秒數')
+ if(s.type==='plain'){
+ const panel=document.createElement('section')
+ panel.innerHTML='<b>圖文排版</b><label>每列欄數<select><option value="0">自動</option><option value="1">單欄</option><option value="2">雙欄</option><option value="3">三欄</option><option value="4">四欄</option></select></label>'
+ const layout=panel.querySelector('select')
+ layout.value=s.columns||0;layout.onchange=()=>{s.columns=+layout.value;update()}
+ function button(box,text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;box.append(b);return b}
+ s.blocks.forEach((block,i)=>{
+ const box=document.createElement('div');box.className='pageArt'
+ box.innerHTML='<b>圖文 '+(i+1)+'</b><label>小標題<input></label><label>說明<textarea rows="3"></textarea></label><nav></nav><input type=file hidden accept="image/jpeg,image/png,image/webp"><small role=status></small>'
+ const nav=box.querySelector('nav'),file=box.querySelector('[type=file]'),msg=box.querySelector('small')
+ for(const [key,el] of [['heading',box.querySelector('input')],['text',box.querySelector('textarea')]]){
+ el.value=block[key]||'';el.oninput=()=>{block[key]=el.value;update()}
+ }
+ if(block.picture){const thumb=EMSLook.picture(block);if(thumb){thumb.style.maxHeight='100px';nav.before(thumb)}}
+ const upload=button(nav,block.picture?'換圖':'上傳圖片',()=>file.click())
+ file.onchange=async()=>{
+ if(!file.files.length)return
+ upload.disabled=true;msg.textContent='處理中…'
+ try{
+ const src=await EMSLook.resize(file.files[0],100000)
+ if(!box.isConnected)return
+ const size=JSON.stringify({...course,appearance:course.appearance||EMSLook.preferences()}).length-(block.picture?.length||0)+src.length
+ if(size>698500)throw Error('教材空間不足，請移除其他圖片或拆分教材。')
+ block.picture=src;paint()
+ }catch(e){msg.textContent=e.message}finally{upload.disabled=false;file.value=''}
+ }
+ if(block.picture)button(nav,'移除圖片',()=>{delete block.picture;paint()})
+ function move(j){[s.blocks[j],s.blocks[i]]=[block,s.blocks[j]];paint()}
+ button(nav,'上移',()=>move(i-1)).disabled=i===0
+ button(nav,'下移',()=>move(i+1)).disabled=i===s.blocks.length-1
+ button(nav,'刪除此項',()=>{if(confirm('刪除圖文 '+(i+1)+'？')){s.blocks.splice(i,1);paint()}}).disabled=s.blocks.length===1
+ panel.append(box)
+ })
+ button(panel,'＋ 新增圖文項目',()=>{s.blocks.push({heading:'',text:''});paint()})
+ $('form').append(panel);field('note','講師筆記',3);update();return
+ }
  const mediaBox=document.createElement('div')
  mediaBox.className='pageArt'
  mediaBox.innerHTML='<b>本頁圖片</b><input hidden type=file accept="image/jpeg,image/png,image/webp"><nav><button type=button class=uploadArt></button><button type=button class=removeArt>移除圖片</button></nav><small role=status>JPG、PNG、WebP，請先移除個資。</small>'
@@ -123,6 +168,7 @@ function insert(s){course.slides.splice(++n,0,clone(s));paint()}
 $('copy').onclick=()=>insert(course.slides[n])
 $('add').onclick=()=>{
  const type=$('type').value
+ if(type==='plain')return insert({type,chapter:course.slides[n].chapter||'',seconds:60,title:'新投影片',sub:'',note:'',columns:0,blocks:[{heading:'',text:''},{heading:'',text:''}]})
  if(['cloud','ideas','qa'].includes(type))return insert({type,chapter:'課堂互動',seconds:120,title:{cloud:'想到院前救護，你會想到哪些關鍵字？',ideas:'哪一次交班讓你印象深刻？',qa:'你還想問什麼？'}[type],sub:type==='cloud'?'每次送出一個關鍵字。':'請勿輸入可辨識病人的資訊。',note:'',limit:type==='cloud'?3:1,maxChars:type==='cloud'?20:150,named:false,delayed:false})
  insert({...base.slides.find(s=>s.type===$('type').value),title:'新投影片',note:''})}
 $('remove').onclick=()=>{if(course.slides.length>1&&confirm('刪除此頁？')){course.slides.splice(n,1);n=Math.max(0,n-1);paint()}}

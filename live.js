@@ -87,7 +87,7 @@ function draw(){
  $('status').textContent='已報到 '+r.members+' 人'+(vote||isWall(s)?'　已答 '+r.submitted+' 人':'')
  if(student&&!active)return
  $('timer').hidden=r.timer===false
- $('visibility').textContent=r.timer===false?'顯示計時器':'隱藏計時器'
+ $('visibility').textContent=r.timer===false?'顯示全課計時器':'隱藏全課計時器'
  let left=Math.ceil(Math.max(0,r.until?r.until-r.now:r.left));$('timer').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':')
  $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode;$('compose').hidden=host;$('layout').className=host?'grid':''
  $('progress').max=r.total;$('progress').value=r.page+1
@@ -106,12 +106,15 @@ function draw(){
  $('note').hidden=false;$('note').textContent='講師筆記　'+s.note
  $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
  }
- $('chapter').textContent=s.chapter
+ $('chapter').textContent=r.chapterLabel??s.chapter
  document.querySelector('#layout .slidePicture')?.remove()
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)
  $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='steps'?'跟著講師逐項討論。':t==='sort'?'在手機上點選項目上移一格。':s.sub
  let a=$('activity');a.innerHTML='';$('results').innerHTML='';$('results').className=''
+ $('reveal').hidden=t==='plain'
+ document.querySelector('[data-c=clear]').hidden=t==='plain'
+ if(t==='plain'){a.append(EMSLook.plain(s));return}
  if(isWall(s))return wallUI()
  draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]
  function choices(){
@@ -170,7 +173,7 @@ async function control(cmd,to){
  if(cmd==='prev'){if(v.step)next.step--;else j--}
  if(cmd==='jump')j=to
  if(!spec.slides[j])return
- if(j!==v.page)next=view(spec,j,0,v.round+1)
+ if(j!==v.page)next={...view(spec,j,0,v.round+1),timer:v.timer!==false}
  if(cmd==='visibility')next.timer=v.timer===false
  if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
@@ -178,6 +181,7 @@ async function control(cmd,to){
  if(!confirm('清除本頁所有答案？'))return
  await update(loc(),{view:{...view(spec,j,0,v.round+1),timer:v.timer!==false},['answers/p'+j]:null,['responses/p'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
+ if(s.type==='plain'&&cmd==='reveal')return
  if(cmd==='reveal'&&isWall(s)){next.show=!v.show;next.published=true}else if(cmd==='reveal'){
  if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until,timer:v.timer!==false}
  else{

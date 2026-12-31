@@ -28,12 +28,13 @@ if(!slides[i])return
 window.speechSynthesis?.cancel();n=i;s=slides[i];x=data[n]??={step:0,picks:[],order:(s.items||[]).map((_,i)=>i),votes:[]}
 reset();render();main.scrollTop=0;sync()
 }
+let timerVisible=c.timer??true
 function setVisibility(){
- const on=x.visible??s.timer??c.timer??true
+ const on=timerVisible
  $('#timer').hidden=$('#reset').hidden=!on
- $('#visibleTimer').hidden=!on;$('#visibleTimer').textContent='隱藏計時器'
+ $('#visibleTimer').hidden=student||preview||!!window.samplePreview;$('#visibleTimer').textContent=on?'隱藏全課計時器':'顯示全課計時器'
 }
-$('#visibleTimer').onclick=()=>{x.visible=$('#timer').hidden;setVisibility();save()}
+$('#visibleTimer').onclick=()=>{timerVisible=$('#timer').hidden;setVisibility();save()}
 function render(){
  renderContent()
  const img=EMSLook.picture(s)
@@ -48,13 +49,17 @@ function renderContent(){
 setVisibility()
 save()
 let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=list=>list.map(v=>'<div class=item>'+esc(v)+'</div>').join('')
-$('#chapter').textContent=pad(1+slides.slice(1,n+1).filter((v,i)=>v.chapter!==slides[i].chapter).length)+'　'+s.chapter
+$('#chapter').textContent=(preview||window.samplePreview)?c.previewChapter:EMSLook.chapter(slides,n)
 $('#count').hidden=true
 const sample=preview||window.samplePreview
 EMSLook.apply(c.appearance||EMSLook.preferences(),sample?c.previewPage:n+1,sample?c.previewTotal:slides.length,c.modified)
 $('#line').style.width=(n+1)/slides.length*100+'%'
 $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
+if(t==='plain'){
+ main.innerHTML='<h1>'+esc(s.title)+'</h1><p style="white-space:pre-line">'+esc(s.sub||'')+'</p>'
+ main.append(EMSLook.plain(s));return
+}
 let title='<small>'+({...EMSLook.labels,join:'活動入口',media:'聆聽練習',single:'單選題',multi:'複選題',steps:'逐項揭露',branch:'情境決策',sort:'排序練習',cards:'線索翻牌',task:'限時任務',chart:'課堂投票'}[t]||'') +'</small><h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
 if(['cloud','ideas','qa'].includes(t)){
  main.innerHTML=title+'<form id=wallForm><input required placeholder="單機試填，僅本機可見"><button class=hot>送出</button></form><div id=localWall></div>'
@@ -104,7 +109,7 @@ ins.forEach(i=>i.oninput=update);update()}
 }
 function advance(){if(s.type==='steps'&&x.step<s.items.length){x.step++;render()}else if(n<slides.length-1)go(n+1);else menu()}
 function back(){if(s.type==='steps'&&x.step){x.step--;render()}else go(n-1)}
-function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fresh>重開新梯次</button><p>方向鍵／空白鍵翻頁　T 計時　R 重設　F 全螢幕　M 目錄</p>'+slides.map((v,i)=>'<button class="entry '+(n===i?'hot':'')+'">'+pad(i+1)+'　'+fmt(v.seconds)+'　'+esc(v.title)+'</button>').join('');if($('#timer').hidden){const b=document.createElement('button');b.textContent='顯示計時器';b.onclick=()=>{x.visible=true;setVisibility();save();dlg.close()};$('#close').after(b)}
+function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fresh>重開新梯次</button><p>方向鍵／空白鍵翻頁　T 計時　R 重設　F 全螢幕　M 目錄</p>'+slides.map((v,i)=>'<button class="entry '+(n===i?'hot':'')+'">'+pad(i+1)+'　'+fmt(v.seconds)+'　'+esc(v.title)+'</button>').join('');if($('#timer').hidden){const b=document.createElement('button');b.textContent='顯示計時器';b.onclick=()=>{timerVisible=true;setVisibility();save();dlg.close()};$('#close').after(b)}
  dlg.showModal();$('#close').onclick=()=>dlg.close();$('#fresh').onclick=()=>{if(confirm('清除此裝置本課程的作答與進度？')){data={};dlg.close();go(0)}};dlg.querySelectorAll('.entry').forEach((b,i)=>b.onclick=()=>{dlg.close();go(i)})}
 $('#menu').onclick=menu;$('#next').onclick=advance;$('#prev').onclick=back
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
