@@ -8,7 +8,7 @@ function rename(row,nav,c,save){
  const form=node(row,'form','')
  form.className='renameForm';form.hidden=true
  const field=node(form,'input','')
- field.setAttribute('aria-label','課程名稱');field.required=true
+ field.setAttribute('aria-label','投影片名稱');field.required=true
  const ok=node(form,'button','儲存名稱');ok.className='hot';ok.type='submit'
  const cancel=node(form,'button','取消');cancel.type='button'
  const close=()=>{form.hidden=true;nav.hidden=false}
@@ -18,18 +18,18 @@ function rename(row,nav,c,save){
  form.onsubmit=async e=>{
  e.preventDefault()
  const name=field.value.trim()
- if(!name){field.setCustomValidity('請填寫課程名稱');field.reportValidity();return}
+ if(!name){field.setCustomValidity('請填寫投影片名稱');field.reportValidity();return}
  if(name===c.name)return close()
  ok.disabled=cancel.disabled=field.disabled=true
  try{
  await save(name)
  $('search').value=''
  await load()
- $('msg').textContent='已將課程名稱改為「'+name+'」。'
+ $('msg').textContent='已將投影片名稱改為「'+name+'」。'
  }catch(err){$('msg').textContent=err.message;alert(err.message)}
  finally{ok.disabled=cancel.disabled=field.disabled=false}
  }
- button(nav,'更改課程名稱',()=>{
+ button(nav,'更改投影片名稱',()=>{
  nav.hidden=true;form.hidden=false;field.value=c.name;field.setCustomValidity('');field.focus();field.select()
  })
 }
