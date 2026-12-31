@@ -5,11 +5,86 @@ const path='rooms/'+id,loc=k=>at(path+(k?'/'+k:'')),url=mode=>new URL('live.html
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 if(screenMode){document.body.className='screen';$('full').hidden=false;$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 function qr(url){let q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),p='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))p+='M'+j+' '+i+'h1v1h-1z';return '<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+p+'"/></svg>'}
+const isWall=s=>['cloud','ideas','qa'].includes(s.type)
+let ownPosts={},liked={},stopPosts,stopLikes
+function collect(d,page){
+ const key='p'+page,s=d.course.slides[page],posts={},sources={}
+ let submitted=0
+ for(const [u,slots] of Object.entries(d.responses?.[key]||{})){
+ let any=false
+ for(const [slot,m] of Object.entries(slots||{})){
+ if(!m?.text?.trim()||!d.users?.[u]||posts[m.token])continue
+ const text=d.merges?.[key]?.[m.token]||m.text.trim()
+ posts[m.token]={text,...(s.named?{name:d.users[u].name}:{}),...(s.type==='qa'?{likes:Object.values(d.likes?.[key]||{}).filter(a=>a[m.token]).length}:{})}
+ sources[m.token]='responses/'+key+'/'+u+'/'+slot;any=true
+ }
+ if(any)submitted++
+ }
+ return {posts,sources,submitted}
+}
+function wallUI(){
+ const s=r.slide,page=r.page,key='p'+page,round=r.round
+ const open=!s.delayed||r.show||r.published
+ const data=host?collect(root,page):summary.wall
+ const posts=host?data.posts:open&&data?.page===page&&data.round===round?data.posts:null
+ const a=$('activity'),result=$('results')
+ $('reveal').textContent=r.show?'重新開放':'停止作答並揭曉'
+ if(host){
+ a.replaceChildren()
+ const msg=document.createElement('p')
+ msg.textContent=(!open?'僅講師預覽':r.show?'已停止作答':'全班即時顯示')+'　·　'+Object.keys(posts).length+' 則'
+ a.append(msg)
+ if(!open){const btn=document.createElement('button');btn.textContent='提前公開並繼續收件';btn.onclick=()=>update(loc('view'),{published:true}).catch(error);a.append(btn)}
+ }else if(student){
+ const n=Object.keys(ownPosts).length
+ if(!a.querySelector('form')){
+ a.innerHTML='<form id=wallForm><label>回覆<textarea required placeholder="請勿輸入病人個資"></textarea></label><button class=hot>送出</button><output></output></form>'
+ const f=$('wallForm'),input=f.querySelector('textarea'),out=f.querySelector('output')
+ input.maxLength=s.maxChars
+ f.onsubmit=async e=>{
+ e.preventDefault()
+ const text=input.value.trim(),slot=Array.from({length:s.limit},(_,i)=>i).find(i=>!ownPosts[i])
+ if(!online){out.textContent='尚未連線，請稍後再試';return}
+ if(!text){out.textContent='請輸入內容';return}
+ if(slot==null||r.show||f.dataset.busy)return
+ f.dataset.busy='1';out.textContent='送出中…'
+ try{await set(loc('responses/'+key+'/'+uid+'/'+slot),{round,text,token:push(loc('responses')).key});input.value='';out.textContent='已送出'}
+ catch(e){console.error(e);out.textContent='送出失敗，請確認講師已更新資料庫規則且尚未收卷。'}
+ finally{delete f.dataset.busy}
+ }
+ }
+ const f=$('wallForm')
+ f.querySelector('label').firstChild.nodeValue=(s.named?'顯示暱稱':'匿名顯示')+' · 已送出 '+n+' / '+s.limit+' 則 · 每則最多 '+s.maxChars+' 字'
+ f.querySelector('textarea').disabled=f.querySelector('button').disabled=r.show||n>=s.limit
+ f.querySelector('button').textContent=r.show?'已停止作答':n>=s.limit?'已達上限':'送出'
+ }
+ const options={empty:!open&&!host?'等待講師揭曉':'尚未收到回覆'}
+ if(student&&s.type==='qa'&&!r.show)optionsForLikes(options,key)
+ if(host){
+ options.del=row=>{
+ if(!confirm('刪除「'+row.text+'」的全部 '+row.ids.length+' 則回覆？'))return
+ const patch={}
+ for(const token of row.ids){patch[data.sources[token]]=null;patch['merges/'+key+'/'+token]=null}
+ update(loc(),patch).catch(error)
+ }
+ options.merge=row=>{
+ const text=prompt('輸入要合併到的關鍵字',row.text)?.trim()
+ if(!text||text===row.text)return
+ if(text.length>s.maxChars)return alert('超過本頁字數限制')
+ update(loc('merges/'+key),Object.fromEntries(row.ids.map(k=>[k,text]))).catch(error)
+ }
+ }
+ EMSLook.wall(result,s,posts,options)
+}
+function optionsForLikes(options,key){
+ options.like=({token})=>{if(online)set(loc('likes/'+key+'/'+uid+'/'+token),liked[token]?null:true).catch(error)}
+}
+
 function draw(){
  let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
  $('login').hidden=!student||!!active;$('room').hidden=!$('login').hidden
  $('brand').textContent=r.courseName+(active?'　／　'+r.user.join(' 組 · '):host?'　／　講師':'')
- $('status').textContent='已報到 '+r.members+' 人'+(vote?'　已答 '+r.submitted+' 人':'')
+ $('status').textContent='已報到 '+r.members+' 人'+(vote||isWall(s)?'　已答 '+r.submitted+' 人':'')
  if(student&&!active)return
  $('timer').hidden=r.timer===false
  $('visibility').textContent=r.timer===false?'顯示計時器':'隱藏計時器'
@@ -22,8 +97,8 @@ function draw(){
  let html=host?Object.entries(r.boards).map(([g,b])=>'<p>'+g+' 組　'+r.groups[g]+' 人</p>'+msgs(b)).join(''):msgs(r.board)||'<p>尚無情報</p>'
  if($('board').dataset.old!==html){$('board').innerHTML=html;$('board').dataset.old=html}
  }
- let tag=[r.id,r.page,r.round,r.step,r.show,JSON.stringify(r.mine)].join('/')
- if(tag===last)return
+ let tag=[r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ if(tag===last){if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
@@ -36,7 +111,8 @@ function draw(){
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)
  $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='steps'?'跟著講師逐項討論。':t==='sort'?'在手機上點選項目上移一格。':s.sub
- let a=$('activity');a.innerHTML='';$('results').innerHTML=''
+ let a=$('activity');a.innerHTML='';$('results').innerHTML='';$('results').className=''
+ if(isWall(s))return wallUI()
  draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]
  function choices(){
  a.innerHTML='<div class=stack>'+ (t==='sort'?draft:items.map((_,i)=>i)).map((i,j)=>'<button data-i='+i+' class="'+(draft.includes(i)&&t!=='sort'?'on':'')+'" '+(!active||r.show?'disabled':'')+'>'+(t==='sort'?j+1:String.fromCharCode(65+i))+'　'+esc(items[i])+(t==='sort'&&active?'　↑':'')+'</button>').join('')+'</div>'
@@ -76,7 +152,7 @@ function calculate(d){
  slides.forEach((s,i)=>{for(let [k,v] of Object.entries(d.answers?.['p'+i]||{}))if(users[k]&&correct(s,v))points[users[k].team]++})
  let votes=Object.values(d.answers?.['p'+d.view.page]||{}).filter(v=>valid(d.view.slide,v)),s=slides[d.view.page]
  const scores=Object.keys(groups).filter(g=>groups[g]).map(g=>[g,+(points[g]/groups[g]).toFixed(2)]).sort((a,b)=>b[1]-a[1])
- return {groups,members:Object.keys(users).length,submitted:votes.length,counts:(s.items||[]).map((_,i)=>votes.filter(v=>v.values.includes(i)).length),correct:votes.filter(v=>correct(s,v)).length,scores}
+ return {groups,members:Object.keys(users).length,submitted:isWall(s)?collect(d,d.view.page).submitted:votes.length,counts:(s.items||[]).map((_,i)=>votes.filter(v=>v.values.includes(i)).length),correct:votes.filter(v=>correct(s,v)).length,scores}
 }
 function paint(){
  if(!state)return
@@ -100,9 +176,9 @@ async function control(cmd,to){
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
  if(!confirm('清除本頁所有答案？'))return
- await update(loc(),{view:{...view(spec,j,0,v.round+1),timer:v.timer!==false},['answers/p'+j]:null});return
+ await update(loc(),{view:{...view(spec,j,0,v.round+1),timer:v.timer!==false},['answers/p'+j]:null,['responses/p'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
- if(cmd==='reveal'){
+ if(cmd==='reveal'&&isWall(s)){next.show=!v.show;next.published=true}else if(cmd==='reveal'){
  if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until,timer:v.timer!==false}
  else{
  await update(loc('view'),{show:true,closing:true})
@@ -131,10 +207,14 @@ $('deliver').onclick=async()=>{const text=$('message').value.trim(),g=$('dest').
 $('pair').onclick=()=>{let v=$('private');v.hidden=!v.hidden;v.innerHTML=v.hidden?'':'<section>講師手機請先在首頁登入同一帳號，再開啟遙控器。<br>'+qr(url('host'))+'</section>'}
 $('end').onclick=async()=>{if(online&&confirm('永久刪除此教室所有作答與情報？請先匯出。')){await remove(loc());localStorage.removeItem('ems31.run.'+uid+'.'+id);localStorage.myRooms=JSON.stringify(JSON.parse(localStorage.myRooms||'[]').filter(k=>k!==id));try{await remove(at('libraries/'+uid+'/runs/'+id))}catch{}location.href='./'}}
 $('csv').onclick=()=>{
- const rows=[['教室','組別','暱稱','頁碼','題目','答案順序（從 1 起算）','答對']]
+ const rows=[['教室','組別','暱稱','頁碼','題目','答案順序或回覆','答對','出現次數','讚數']]
  for(let [k,u] of Object.entries(root.users||{}))spec.slides.forEach((s,i)=>{
  if(!['single','multi','branch','chart','sort'].includes(s.type))return
  const v=root.answers?.['p'+i]?.[k];rows.push([id,u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
+ })
+ spec.slides.forEach((s,i)=>{
+ if(!isWall(s))return
+ for(const row of EMSLook.groups(collect(root,i).posts,s.type))rows.push([id,'',s.named?row.names.join('、'):'匿名',i+1,s.title,row.text,'',row.ids.length,s.type==='qa'?row.count:''])
  })
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.download='EMS-'+id+'.csv';a.click()
 }
@@ -152,7 +232,13 @@ async function start(){
  if(!d)return gone()
  root=d;spec=d.course;state=d.view
  let {members,submitted}=calculate(d)
- if(d.summary?.members!==members||d.summary?.submitted!==submitted)set(loc('summary'),{members,submitted}).catch(error)
+ const z={members,submitted}
+ if(isWall(state.slide)&&(!state.slide.delayed||state.show||state.published)){
+ const {posts}=collect(d,state.page)
+ z.wall={page:state.page,round:state.round,...(Object.keys(posts).length?{posts}:{})}
+ }
+ const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v)
+ if(canonical(z)!==canonical(d.summary))set(loc('summary'),z).catch(error)
  if(!state.closing)paint()
  else if(!r){$('room').hidden=false;$('commands').hidden=false;$('controls').hidden=false;$('net').textContent='前次收卷未完成，按重新開放後再收卷。';$('reveal').textContent='重新開放'}
  })
@@ -168,7 +254,12 @@ async function start(){
  if(v.closing){$('net').textContent='收卷中…';return}
  $('net').textContent=online?'● 已連線':'重新連線中…'
  state=v
- if(student&&pageKey!==v.page){mine=null;pageKey=v.page;stopMine?.();stopMine=listen('answers/p'+v.page+'/'+uid,m=>{mine=m?.values;paint()})}
+ if(student&&pageKey!==v.page){mine=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
+ if(isWall(v.slide)){
+ stopPosts=listen('responses/p'+v.page+'/'+uid,m=>{ownPosts=m||{};paint()})
+ if(v.slide.type==='qa')stopLikes=listen('likes/p'+v.page+'/'+uid,m=>{liked=m||{};paint()})
+ }
+ stopMine?.();stopMine=listen('answers/p'+v.page+'/'+uid,m=>{mine=m?.values;paint()})}
  paint()
  })
  }

@@ -72,6 +72,39 @@
               }
             }
           }
+        },
+        "responses": {
+          "$p": {
+            "$u": {
+              ".read": "auth != null && auth.uid === $u",
+              "$slot": {
+                ".write": "auth != null && auth.uid === $u && root.child('rooms').child($id).child('users').child(auth.uid).exists() && $p === 'p'+root.child('rooms').child($id).child('view').child('page').val() && root.child('rooms').child($id).child('view').child('show').val() === false && !data.exists() && $slot.matches(/^[0-4]$/) && (($slot === '0' && root.child('rooms').child($id).child('view').child('slide/limit').val() > 0) || ($slot === '1' && root.child('rooms').child($id).child('view').child('slide/limit').val() > 1) || ($slot === '2' && root.child('rooms').child($id).child('view').child('slide/limit').val() > 2) || ($slot === '3' && root.child('rooms').child($id).child('view').child('slide/limit').val() > 3) || ($slot === '4' && root.child('rooms').child($id).child('view').child('slide/limit').val() > 4)) && root.child('rooms').child($id).child('view').child('slide/type').val().matches(/^(cloud|ideas|qa)$/) && newData.child('round').val() === root.child('rooms').child($id).child('view').child('round').val()",
+                ".validate": "newData.hasChildren(['text','round','token'])",
+                "text": {
+                  ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300 && newData.val().length <= root.child('rooms').child($id).child('view').child('slide/maxChars').val()"
+                },
+                "round": {
+                  ".validate": "newData.isNumber()"
+                },
+                "token": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[-_a-zA-Z0-9]{20}$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        },
+        "likes": {
+          "$p": {
+            "$u": {
+              ".read": "auth != null && auth.uid === $u",
+              "$token": {
+                ".write": "auth != null && auth.uid === $u && root.child('rooms').child($id).child('users').child(auth.uid).exists() && $p === 'p'+root.child('rooms').child($id).child('view').child('page').val() && root.child('rooms').child($id).child('view').child('show').val() === false && root.child('rooms').child($id).child('view').child('slide/type').val() === 'qa' && root.child('rooms').child($id).child('summary/wall/page').val() === root.child('rooms').child($id).child('view').child('page').val() && root.child('rooms').child($id).child('summary/wall/posts').child($token).exists() && (!newData.exists() || newData.val() === true)"
+              }
+            }
+          }
         }
       }
     },

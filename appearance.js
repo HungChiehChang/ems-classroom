@@ -92,3 +92,36 @@ function picture(s){
 window.EMSLook={resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
+
+;(()=>{
+const labels={cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
+function groups(posts,type){
+ const m=new Map()
+ for(const [token,v] of Object.entries(posts||{})){
+ const key=type==='cloud'?v.text.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():token
+ if(!m.has(key))m.set(key,{...v,token,ids:[],names:[],count:0})
+ const a=m.get(key);a.ids.push(token);if(v.name)a.names.push(v.name)
+ a.count+=type==='qa'?v.likes||0:1
+ }
+ return [...m.values()].sort((a,b)=>b.count-a.count||a.token.localeCompare(b.token))
+}
+function wall(el,s,posts,{like,liked={},del,merge,empty='尚未收到回覆'}={}){
+ const cloud=s.type==='cloud',qa=s.type==='qa',list=groups(posts,s.type)
+ el.className='wall '+s.type;el.replaceChildren()
+ if(!list.length){el.textContent=empty;return}
+ for(const row of list){
+ const box=document.createElement('div'),word=document.createElement('b')
+ box.className='post';word.textContent=row.text;box.append(word)
+ if(cloud)word.style.fontSize=(1+Math.min(1.8,Math.log2(row.count)*.65))+'em'
+ const info=document.createElement('span')
+ info.textContent=[cloud?'× '+row.count:qa&&!like?'▲ '+row.count:'',row.names.join('、')].filter(Boolean).join('　')
+ box.append(info)
+ function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>fn(row);box.append(b)}
+ if(qa&&like)button((liked[row.token]?'取消讚 ':'讚 ')+row.count,like)
+ if(cloud&&merge)button('合併',merge)
+ if(del)button('刪除',del)
+ el.append(box)
+ }
+}
+Object.assign(EMSLook,{labels,groups,wall})
+})()

@@ -113,3 +113,21 @@ dialog.zoomPicture{width:fit-content;max-width:98vw;max-height:98vh;padding:6px;
 .withPicture{display:flex;flex-direction:column-reverse;align-items:stretch}
 .withPicture h1{font-size:27px}
 .slidePicture,#layout .slidePicture{float:none;width:100%;max-height:32vh;margin:0 auto 12px}}
+.wall{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:1em 0;clear:both;overflow-wrap:anywhere;color:#19365a}
+.wall.cloud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.65em;padding:1.1em;background:#ffffffdb;border-radius:18px}
+.wall.qa{grid-template-columns:1fr}
+.wall .post{min-width:0;max-width:100%;padding:.85em;background:#fff;border:1px solid #c3daef;border-radius:12px;white-space:pre-wrap}
+.ideas .post{background:#fff1c9;border:0;border-top:5px solid #ff973e;box-shadow:0 4px 12px #20365914}
+.ideas .post:nth-child(even){background:#e4f2ff;border-color:#4174bf}
+.wall .post span{font-size:.75em;color:#425874;margin:.4em}
+.wall .post button{font-size:.76em;margin:.3em}
+.wall.cloud .post{border:0;padding:.15em;background:none;text-align:center;color:#133573}
+.cloud .post:nth-child(3n+2){color:#bb4800}.cloud .post:nth-child(3n){color:#12739e}
+.wall:not(.cloud) b{display:block;line-height:1.5}
+.screen .wall{font-size:clamp(22px,2.2vw,44px)}
+#wallForm{display:grid;gap:10px;margin:1em 0}
+#wallForm textarea{min-height:4em;font-size:18px}
+#wallForm output{font-size:.9em;color:#235186}
+article .wall{font-size:1.7cqw}
+article #wallForm{grid-template-columns:1fr auto;align-items:center}
+article #wallForm input{min-width:0}

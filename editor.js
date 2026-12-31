@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計'}
+const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
 let course,base,n=0,timer,lib,record,saveTimer,saving=false,dirty=false,local=false
 const book=window.pack?null:new URLSearchParams(location.search).get('book')
 if(window.pack)$('lib').hidden=true
@@ -31,6 +31,10 @@ function validate(c){
  c.slides.forEach((s,i)=>{
  let a=s.items,l=a?.length,fail=msg=>{throw Error('第 '+(i+1)+' 頁 · '+msg)}
  if(!Object.hasOwn(types,s.type)||!s.title?.trim()||!Number.isInteger(s.seconds)||s.seconds<=0||s.seconds>86400)fail('請確認標題、類型及秒數')
+ if(['cloud','ideas','qa'].includes(s.type)){
+ if(!Number.isInteger(s.limit)||s.limit<1||s.limit>5||!Number.isInteger(s.maxChars)||s.maxChars<1||s.maxChars>300)fail('請確認作答數與字數限制')
+ return
+ }
  if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
  if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
  if(['single','multi','sort'].includes(s.type)){
@@ -92,6 +96,15 @@ function paint(){
  $('form').append(mediaBox)
  if(s.picture)field('caption','圖片替代文字')
  if(s.type==='cover'){field('label','英文標記');field('meta','課程資訊')}
+ if(['cloud','ideas','qa'].includes(s.type)){
+ const box=document.createElement('section')
+ box.innerHTML='<strong>'+types[s.type]+'設定</strong><label>每人可送出幾則<select id=limit>'+[1,2,3,4,5].map(i=>'<option>'+i+'</option>').join('')+'</select></label><label>每則字數上限（1–300）<input id=maxChars type=number min=1 max=300></label><label>署名<select id=named><option value=0>匿名顯示</option><option value=1>顯示報到暱稱</option></select></label><label>公開時機<select id=delayed><option value=0>即時呈現</option><option value=1>講師揭曉後呈現</option></select></label><p>匿名僅隱藏畫面及匯出檔中的暱稱。請保持講師頁面開啟，以同步全班回覆。<a href="setup.html#walls" target="_blank" rel="noopener">首次使用請更新資料庫規則</a></p>'
+ $('form').append(box)
+ for(const k of ['limit','maxChars','named','delayed']){
+ const el=$(k),flag=['named','delayed'].includes(k)
+ el.value=flag?+!!s[k]:s[k];el.oninput=()=>{s[k]=flag?!!+el.value:+el.value;update()}
+ }
+ }
  if(s.items)field('items','內容或選項，每行一項',4)
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
  if(s.backs)field('backs','背面，每行對應一張卡',4)
@@ -104,7 +117,10 @@ function swap(j){let a=course.slides;if(!a[j])return;[a[j],a[n]]=[a[n],a[j]];n=j
 $('up').onclick=()=>swap(n-1);$('down').onclick=()=>swap(n+1)
 function insert(s){course.slides.splice(++n,0,clone(s));paint()}
 $('copy').onclick=()=>insert(course.slides[n])
-$('add').onclick=()=>insert({...base.slides.find(s=>s.type===$('type').value),title:'新投影片',note:''})
+$('add').onclick=()=>{
+ const type=$('type').value
+ if(['cloud','ideas','qa'].includes(type))return insert({type,chapter:'課堂互動',seconds:120,title:{cloud:'想到院前救護，你會想到哪些關鍵字？',ideas:'哪一次交班讓你印象深刻？',qa:'你還想問什麼？'}[type],sub:type==='cloud'?'每次送出一個關鍵字。':'請勿輸入可辨識病人的資訊。',note:'',limit:type==='cloud'?3:1,maxChars:type==='cloud'?20:150,named:false,delayed:false})
+ insert({...base.slides.find(s=>s.type===$('type').value),title:'新投影片',note:''})}
 $('remove').onclick=()=>{if(course.slides.length>1&&confirm('刪除此頁？')){course.slides.splice(n,1);n=Math.max(0,n-1);paint()}}
 $('restore').onclick=()=>{if(confirm('以原始課程覆蓋草稿？')){course=clone(base);n=0;paint()}}
 $('importBtn').onclick=()=>$('file').click()

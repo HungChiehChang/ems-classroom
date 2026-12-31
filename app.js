@@ -53,7 +53,18 @@ $('#count').textContent=pad(n+1)+' / '+pad(slides.length)
 $('#line').style.width=(n+1)/slides.length*100+'%'
 $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
-let title='<small>'+({join:'活動入口',media:'聆聽練習',single:'單選題',multi:'複選題',steps:'逐項揭露',branch:'情境決策',sort:'排序練習',cards:'線索翻牌',task:'限時任務',chart:'課堂投票'}[t]||'') +'</small><h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
+let title='<small>'+({...EMSLook.labels,join:'活動入口',media:'聆聽練習',single:'單選題',multi:'複選題',steps:'逐項揭露',branch:'情境決策',sort:'排序練習',cards:'線索翻牌',task:'限時任務',chart:'課堂投票'}[t]||'') +'</small><h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
+if(['cloud','ideas','qa'].includes(t)){
+ main.innerHTML=title+'<form id=wallForm><input required placeholder="單機試填，僅本機可見"><button class=hot>送出</button></form><div id=localWall></div>'
+ const f=$('#wallForm'),input=f.querySelector('input')
+ input.maxLength=s.maxChars
+ x.posts??={}
+ function refresh(){
+ EMSLook.wall($('#localWall'),s,x.posts,{like:v=>{x.posts[v.token].likes=x.posts[v.token].likes?0:1;save();refresh()},del:v=>{v.ids.forEach(k=>delete x.posts[k]);save();refresh()}})
+ }
+ f.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;x.posts[Date.now()]={text,likes:0};input.value='';save();refresh()}
+ refresh();return
+}
 if(t==='cover'){
 main.innerHTML='<div class=hero><div><small>'+esc(s.label)+'</small><h1>'+esc(s.title).replaceAll('\n','<br>')+'</h1><p>'+esc(s.sub)+'</p><small>'+esc(s.meta)+'</small></div><svg viewBox="0 0 400 400" fill="none" stroke="#6798ba"><circle cx="200" cy="200" r="182" stroke-dasharray="1 7" stroke-width="6"/><circle cx="200" cy="200" r="145" opacity=".5"/><circle cx="200" cy="200" r="110" fill="#163e5e"/><path d="M15 200H385 M200 15V385" opacity=".32"/><path d="M28 200H100L123 173L153 240L190 90L224 292L255 174L277 200H372" stroke="#ff9446" stroke-width="9" stroke-linejoin="round"/><circle cx="372" cy="200" r="9" fill="white"/></svg></div>';return}
 if(t==='join'){
