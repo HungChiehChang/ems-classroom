@@ -39,7 +39,9 @@ function validate(c,preview=false){
  if(!Number.isInteger(s.limit)||s.limit<1||s.limit>5||!Number.isInteger(s.maxChars)||s.maxChars<1||s.maxChars>300)fail('請確認作答數與字數限制')
  return
  }
- if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
+ if(s.type==='cards'){
+ if(!Array.isArray(a)||!l||a.some((v,j)=>!v.trim()&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.frontPictures?.['c'+j]||'')))fail('每張卡片正面須有文字或圖片')
+ }else if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
  if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
  if(['single','multi','sort'].includes(s.type)){
  let v=s.answer
@@ -65,7 +67,7 @@ const itemTypes=['steps','single','multi','cards','sort','branch','task','chart'
 const graded=['single','multi','sort']
 const specifics={
  plain:['blocks','columns','textAlign'],cover:['label','meta'],media:['script'],
- cards:['backs'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
+ cards:['backs','frontPictures'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
 function changeType(s,type){
@@ -141,6 +143,80 @@ function typeControls(s){
  panel.append(select,apply,info);$('form').append(panel)
 }
 
+function cardEditor(s){
+ const panel=document.createElement('div')
+ panel.innerHTML='<b>翻牌設定</b><p>上傳正面圖片後，文字可留白。點選卡片即可翻面。</p><details><summary>批次編輯文字</summary><small>圖片依卡片編號配對。調整順序請使用下方的上移、下移。</small><label>正面，每行對應一張卡<textarea rows=4></textarea></label><label>背面，每行對應一張卡<textarea rows=4></textarea></label></details><div class=cardRows></div>'
+ $('form').append(panel)
+ const rows=panel.querySelector('.cardRows'),batch=panel.querySelectorAll('textarea')
+ const keys=['items','backs']
+ function sync(){keys.forEach((k,i)=>batch[i].value=s[k].join('\n'))}
+ keys.forEach((k,i)=>batch[i].oninput=()=>{s[k]=batch[i].value.split('\n');draw();update()})
+ function button(parent,label,click){
+ const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=click;parent.append(b);return b
+ }
+ function rebuild(){sync();draw();update()}
+ function draw(){
+ rows.replaceChildren()
+ const count=Math.max(s.items.length,s.backs.length)
+ for(let i=0;i<count;i++){
+ const box=document.createElement('div'),id='c'+i
+ box.className='pageArt'
+ box.innerHTML='<b>卡片 '+(i+1)+'</b><label>正面文字<input></label><label>背面文字<input></label><nav></nav><input type=file hidden accept="image/jpeg,image/png,image/webp"><small role=status></small>'
+ rows.append(box)
+ const nav=box.querySelector('nav'),file=box.querySelector('[type=file]'),msg=box.querySelector('small')
+ keys.forEach((k,j)=>{
+ const el=box.querySelectorAll('label input')[j]
+ el.value=s[k][i]??''
+ el.oninput=()=>{while(s[k].length<=i)s[k].push('');s[k][i]=el.value;sync();update()}
+ })
+ const img=EMSLook.cardImage(s,i)
+ if(img)nav.before(img)
+ const upload=button(nav,img?'更換正面圖片':'上傳正面圖片',()=>file.click())
+ file.onchange=async()=>{
+ if(!file.files.length)return
+ upload.disabled=true;msg.textContent='處理中…'
+ try{
+ const src=await EMSLook.resize(file.files[0],100000)
+ if(!box.isConnected)return
+ const size=JSON.stringify({...course,appearance:course.appearance||EMSLook.preferences()}).length-(s.frontPictures?.[id]?.length||0)+src.length
+ if(size>698500)throw Error('教材空間不足，請移除其他圖片或拆分教材。')
+ s.frontPictures??={};s.frontPictures[id]=src
+ while(s.items.length<=i)s.items.push('')
+ rebuild()
+ }catch(e){msg.textContent=e.message}finally{upload.disabled=false;file.value=''}
+ }
+ if(img)button(nav,'移除圖片',()=>{delete s.frontPictures[id];rebuild()})
+ function move(j){
+ for(const k of keys)[s[k][i],s[k][j]]=[s[k][j],s[k][i]]
+ const pics=s.frontPictures,other='c'+j
+ if(pics){
+ const a=pics[id],b=pics[other]
+ delete pics[id];delete pics[other]
+ if(a)pics[other]=a
+ if(b)pics[id]=b
+ }
+ rebuild()
+ }
+ button(nav,'上移',()=>move(i-1)).disabled=!i||s.items.length!==s.backs.length
+ button(nav,'下移',()=>move(i+1)).disabled=i===count-1||s.items.length!==s.backs.length
+ button(nav,'刪除卡片',()=>{
+ if(!confirm('刪除第 '+(i+1)+' 張卡片及其圖片？'))return
+ for(const k of keys)s[k].splice(i,1)
+ if(s.frontPictures){
+ const pics={}
+ for(const [key,src] of Object.entries(s.frontPictures)){
+ const index=Number(key.slice(1))
+ if(index!==i)pics['c'+(index>i?index-1:index)]=src
+ }
+ s.frontPictures=pics
+ }
+ rebuild()
+ }).disabled=count===1
+ }
+ }
+ button(panel,'＋ 新增卡片',()=>{s.items.push('');s.backs.push('');rebuild();rows.lastChild.querySelector('input').focus()})
+ sync();draw()
+}
 function paint(){
  EMSLook.controls($('design'),course.appearance||EMSLook.preferences(),v=>{course.appearance=v;update()})
  $('cat').value=course.category||'';$('defaultTimer').textContent='全份計時器顯示　'+(course.timer===false?'關':'開')
@@ -272,9 +348,10 @@ function paint(){
  help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課如需輸入票數，請選手動輸入或點選手動補票。'
  panel.append(help);$('form').append(panel)
  }
- if(s.items)field('items','內容或選項，每行一項',4)
+ if(s.type==='cards')cardEditor(s)
+ else if(s.items)field('items','內容或選項，每行一項',4)
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
- if(s.backs)field('backs','背面，每行對應一張卡',4)
+
  if(s.paths)field('paths','每行一條分支，以全形「｜」分段',4)
  if(s.type==='media')field('script','朗讀逐字稿',5)
  field('note','講師筆記',3);update()

@@ -142,6 +142,11 @@ body+=x.show?'<div class=feedback>'+(correct?'答對了':'再核對一下')+'　
 }
 if(t==='media')body='<div class=row>'+action('▶ 朗讀交班')+action('停止','stop')+'<label>選取音訊或影片<input hidden type=file accept="audio/*,video/*"></label></div><div id=player></div><details><summary>顯示逐字稿</summary>'+esc(s.script)+'</details>'
 main.innerHTML=title+'<section class="'+(t==='cards'?'cards':'')+'">'+body+'</section>'
+if(t==='cards')main.querySelectorAll('.cards button').forEach((button,i)=>{
+ if(x.picks.includes(i))return
+ const img=EMSLook.cardImage(s,i)
+ if(img)button.querySelector('small').after(img)
+})
 main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;x.show=false;if(t==='branch')x.path=i;else if(['multi','cards'].includes(t))x.picks=x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i];else x.picks=[i];render()})
 function move(i,j){if(j<0||j>=items.length)return;x.order.splice(j,0,x.order.splice(i,1)[0]);x.show=false;render()}
 main.querySelectorAll('[data-j]').forEach((b,j)=>{b.ondragstart=e=>{drag=j;e.dataTransfer.setData('text/plain',j)};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();move(drag,j)};b.querySelectorAll('button').forEach(v=>v.onclick=()=>move(j,j+Number(v.dataset.m)))})

@@ -106,7 +106,9 @@ function validate(c){
  if(!Number.isInteger(s.limit)||s.limit<1||s.limit>5||!Number.isInteger(s.maxChars)||s.maxChars<1||s.maxChars>300)fail('請確認作答數與字數限制')
  return
  }
- if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
+ if(s.type==='cards'){
+ if(!Array.isArray(a)||!l||a.some((v,j)=>!v.trim()&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.frontPictures?.['c'+j]||'')))fail('每張卡片正面須有文字或圖片')
+ }else if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
  if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
  if(['single','multi','sort'].includes(s.type)){
  let v=s.answer

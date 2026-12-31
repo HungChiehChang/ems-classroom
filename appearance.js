@@ -115,6 +115,13 @@ if(home){
  modal.showModal()
  }
 }
+function cardImage(s,i){
+ const src=s.frontPictures?.['c'+i]
+ if(typeof src!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(src))return
+ const img=new Image()
+ img.className='cardFront';img.src=src;img.alt='第 '+(i+1)+' 張卡片正面'
+ return img
+}
 function picture(s){
  if(typeof s.picture!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.picture))return
  const img=new Image()
@@ -186,7 +193,7 @@ function fold(row){
  try{open=sessionStorage.getItem(key)!=='closed'}catch{}
  show(open)
 }
-window.EMSLook={alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
+window.EMSLook={cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 

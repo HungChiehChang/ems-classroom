@@ -215,3 +215,13 @@ main:has(#source) .grid>section{min-width:0}
 .pollOptions.twoColumns>p{margin:0;padding:.35em .55em;border:1px solid #a6b8d7;border-radius:.45em;white-space:pre-wrap}
 article .pollOptions.twoColumns button{font-size:1.65cqw;line-height:1.25;padding:.5em .65em}
 @media(max-width:680px) and (orientation:portrait){.pollOptions.twoColumns{grid-template-columns:minmax(0,1fr)}article .pollOptions.twoColumns button{font-size:inherit}}
+
+.cardFront{display:block;max-width:100%;width:100%;height:clamp(100px,19vh,260px);object-fit:contain;margin:.3em auto}
+.cardRows .cardFront{height:110px}
+article .cards button:has(.cardFront){min-width:0;grid-template-columns:minmax(0,1fr);padding:.65em;overflow-wrap:anywhere}
+article .cards .cardFront{height:12cqw}
+.liveCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14em),1fr));gap:.7em;margin:1em 0}
+.liveCards button{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;background:#f4f7fd;color:#172b51;border:1px solid #c6d5ea;padding:.85em;font:inherit}
+.liveCards button small{display:block;color:#393ba2;margin-bottom:.3em}
+.liveCards button[aria-pressed=true]{background:#dce6ff;border-color:#393ba2}
+@media(max-aspect-ratio:5/4){article .cards .cardFront{height:21vh}}
