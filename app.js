@@ -65,6 +65,7 @@ $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
 if(t==='plain'){
  main.innerHTML='<h1>'+esc(s.title)+'</h1><p style="white-space:pre-line">'+esc(s.sub||'')+'</p>'
+ for(const el of main.children)el.style.textAlign=EMSLook.alignment(s)
  main.append(EMSLook.plain(s));return
 }
 let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'

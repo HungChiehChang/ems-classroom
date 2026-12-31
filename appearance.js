@@ -140,6 +140,12 @@ function chapter(slides,n){
  }
  return last?'第 '+count+' 章　'+last:''
 }
+function alignment(item){
+ return ['left','center','right'].includes(item.textAlign)?item.textAlign:''
+}
+function pictureScale(block){
+ return Number.isFinite(block.pictureScale)?Math.max(25,Math.min(200,block.pictureScale)):100
+}
 function plain(s){
  const grid=document.createElement('div');grid.className='plainGrid'
  const blocks=s.blocks.filter(b=>b.heading||b.text||b.picture)
@@ -147,7 +153,11 @@ function plain(s){
  grid.style.setProperty('--cols',Math.max(1,cols))
  for(const b of blocks){
  const box=document.createElement('div'),img=picture({...b,caption:b.heading||b.text||'投影片圖片'})
- if(img)box.append(img)
+ box.style.textAlign=alignment(b)||alignment(s)
+ if(img){
+ img.style.setProperty('--picture-scale',pictureScale(b)/100)
+ box.append(img)
+ }
  for(const [k,tag] of [['heading','strong'],['text','div']]){
  if(b[k]){const el=document.createElement(tag);el.textContent=b[k];box.append(el)}
  }
@@ -176,7 +186,7 @@ function fold(row){
  try{open=sessionStorage.getItem(key)!=='closed'}catch{}
  show(open)
 }
-window.EMSLook={fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
+window.EMSLook={alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 

@@ -64,7 +64,7 @@ window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.pref
 const itemTypes=['steps','single','multi','cards','sort','branch','task','chart']
 const graded=['single','multi','sort']
 const specifics={
- plain:['blocks','columns'],cover:['label','meta'],media:['script'],
+ plain:['blocks','columns','textAlign'],cover:['label','meta'],media:['script'],
  cards:['backs'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
@@ -176,6 +176,15 @@ function paint(){
  const layout=panel.querySelector('select')
  layout.value=s.columns||0;layout.onchange=()=>{s.columns=+layout.value;update()}
  function button(box,text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;box.append(b);return b}
+ function alignment(parent,target,title,fallback){
+ const label=document.createElement('label'),select=document.createElement('select')
+ label.textContent=title
+ for(const [value,name] of [['',fallback],['left','靠左'],['center','置中'],['right','靠右']])select.add(new Option(name,value))
+ select.value=EMSLook.alignment(target)
+ select.onchange=()=>{if(select.value)target.textAlign=select.value;else delete target.textAlign;update()}
+ label.append(select);parent.append(label)
+ }
+ alignment(panel,s,'整頁文字對齊','原始排版')
  s.blocks.forEach((block,i)=>{
  const box=document.createElement('div');box.className='pageArt'
  box.innerHTML='<b>圖文 '+(i+1)+'</b><label>小標題<input></label><label>說明<textarea rows="3"></textarea></label><nav></nav><input type=file hidden accept="image/jpeg,image/png,image/webp"><small role=status></small>'
@@ -183,7 +192,18 @@ function paint(){
  for(const [key,el] of [['heading',box.querySelector('input')],['text',box.querySelector('textarea')]]){
  el.value=block[key]||'';el.oninput=()=>{block[key]=el.value;update()}
  }
- if(block.picture){const thumb=EMSLook.picture(block);if(thumb){thumb.style.maxHeight='100px';nav.before(thumb)}}
+ alignment(box,block,'圖文 '+(i+1)+' 文字對齊','跟隨整頁')
+ if(block.picture){
+ const thumb=EMSLook.picture(block)
+ if(thumb){thumb.style.maxHeight='100px';nav.before(thumb)}
+ const label=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('span')
+ slider.type='range';slider.min=25;slider.max=200;slider.step=5
+ slider.value=EMSLook.pictureScale(block)
+ label.append('圖片大小 ',value,slider);box.append(label)
+ value.textContent=slider.value+'%'
+ slider.oninput=()=>{block.pictureScale=Number(slider.value);value.textContent=slider.value+'%';update()}
+ button(box,'恢復原始大小',()=>{slider.value=100;slider.oninput()})
+ }
  const upload=button(nav,block.picture?'換圖':'上傳圖片',()=>file.click())
  file.onchange=async()=>{
  if(!file.files.length)return

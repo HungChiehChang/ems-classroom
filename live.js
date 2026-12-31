@@ -265,6 +265,7 @@ function draw(){
  document.querySelector('#layout .slidePicture')?.remove()
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)
+ $('question').style.textAlign=$('sub').style.textAlign=t==='plain'?EMSLook.alignment(s):''
  $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='steps'?'跟著講師逐項討論。':t==='sort'?'在手機上點選項目上移一格。':s.sub
  let a=$('activity');a.innerHTML='';$('results').innerHTML='';$('results').className=''
  $('reveal').hidden=t==='plain'
