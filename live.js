@@ -391,17 +391,22 @@ function sortEditor(area,items,order){
  number()
 }
 function draw(){
+ const ungrouped=host?root.groups===1:auto===1
  let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
  $('login').hidden=!student||!!active;$('room').hidden=!$('login').hidden
- $('brand').textContent=r.courseName+(active?'　／　'+r.user.join(' 組 · '):host?'　／　講師':'')
+ $('brand').textContent=r.courseName+(active?'　／　'+(ungrouped?r.user[1]:r.user.join(' 組 · ')):host?'　／　講師':'')
  $('status').textContent=host?'已報到 '+r.members+' 人'+(isPoll(s)?'　合計 '+r.submitted+' 票':vote||isWall(s)?'　已答 '+r.submitted+' 人':''):''
  if(student&&!active)return
- $('timer').hidden=r.timer===false
+ $('timer').hidden=r.timer===false||!!s.untimed
+ if(host){
+ for(const cmd of ['play','reset'])document.querySelector('[data-c='+cmd+']').hidden=!!s.untimed
+ $('dest').closest('details').hidden=ungrouped
+ }
  $('visibility').textContent=r.timer===false?'顯示全課計時器':'隱藏全課計時器'
  let left=Math.ceil(Math.max(0,r.until?r.until-r.now:r.left));$('timer').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':')
- $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode;$('compose').hidden=host;$('layout').className=host?'grid':''
+ $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode||ungrouped;$('compose').hidden=host;$('layout').className=host&&!ungrouped?'grid':''
  $('progress').max=r.total;$('progress').value=r.page+1
- if(!screenMode){
+ if(!screenMode&&!ungrouped){
  $('teamTitle').textContent=host?'各組情報　／　僅講師可看全部':r.user[0]+' 組情報　／　同組及講師可見'
  let msgs=list=>list.map(m=>'<div class=msg><strong>'+esc(m.by)+' · P'+m.page+'</strong><br>'+esc(m.text)+'</div>').join('')
  let html=host?Object.entries(r.boards).map(([g,b])=>'<p>'+g+' 組　'+r.groups[g]+' 人</p>'+msgs(b)).join(''):msgs(r.board)||'<p>尚無情報</p>'
@@ -522,7 +527,7 @@ function calculate(d){
  Object.values(users).forEach(u=>groups[u.team]++)
  slides.forEach((s,i)=>{for(let [k,v] of Object.entries(d.answers?.['p'+i]||{}))if(users[k]&&correct(s,v))points[users[k].team]++})
  let votes=Object.values(d.answers?.['p'+d.view.page]||{}).filter(v=>valid(d.view.slide,v)),s=slides[d.view.page]
- const scores=Object.keys(groups).filter(g=>groups[g]).map(g=>[g,+(points[g]/groups[g]).toFixed(2)]).sort((a,b)=>b[1]-a[1])
+ const scores=d.groups===1?[]:Object.keys(groups).filter(g=>groups[g]).map(g=>[g,+(points[g]/groups[g]).toFixed(2)]).sort((a,b)=>b[1]-a[1])
  return {groups,members:Object.keys(users).length,submitted:isWall(s)?collect(d,d.view.page).submitted:votes.length,counts:(s.items||[]).map((_,i)=>votes.filter(v=>v.values.includes(i)).length),correct:votes.filter(v=>correct(s,v)).length,scores}
 }
 // Only share fields meant for student reading, never the editor's slide objects.
@@ -630,7 +635,7 @@ function syncReading(){
  box.hidden=!browsing
  $('layout').hidden=browsing
  if(!state)return
- $('timer').hidden=browsing||state.timer===false
+ $('timer').hidden=browsing||state.timer===false||!!state.slide.untimed
  const current=reading??state.page
  $('progress').value=current+1
  if(!allowed){
@@ -671,6 +676,7 @@ async function control(cmd,to){
  }
  }
  if(cmd==='visibility')next.timer=v.timer===false
+ if(s.untimed&&['play','reset'].includes(cmd))return
  if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
@@ -716,12 +722,12 @@ async function api(d){
  try{await set(loc('answers/p'+d.page+'/'+uid),{values:d.v,round:d.round});return true}catch(e){error(e);return false}
 }
 $('join').onclick=async()=>{
- let name=$('name').value.trim(),team=auto?'ABCDEF'[crypto.getRandomValues(new Uint32Array(1))[0]%auto]:$('team').value
+ let name=$('name').value.trim(),team=auto===1?'A':auto?'ABCDEF'[crypto.getRandomValues(new Uint32Array(1))[0]%auto]:$('team').value
  if(!name||!online)return
  try{await set(loc('users/'+uid),{name,team})}catch(e){error(e)}
 }
-$('send').onclick=async()=>{const text=$('text').value.trim();if(online&&text&&user)try{await push(loc('boards/'+user.team),{by:user.name,text,page:r.page+1});$('text').value=''}catch(e){error(e)}}
-$('deliver').onclick=async()=>{const text=$('message').value.trim(),g=$('dest').value;if(!text||!online)return
+$('send').onclick=async()=>{const text=$('text').value.trim();if(auto!==1&&online&&text&&user)try{await push(loc('boards/'+user.team),{by:user.name,text,page:r.page+1});$('text').value=''}catch(e){error(e)}}
+$('deliver').onclick=async()=>{const text=$('message').value.trim(),g=$('dest').value;if(root?.groups===1||!text||!online)return
  try{const changes={};for(let team of g==='全部'?'ABCDEF':g)changes['boards/'+team+'/'+push(loc('boards/'+team)).key]={by:'講師',text,page:r.page+1};await update(loc(),changes);$('message').value=''}catch(e){error(e)}}
 $('pair').onclick=()=>{let v=$('private');v.hidden=!v.hidden;v.innerHTML=v.hidden?'':'<section>講師手機請先在首頁登入同一帳號，再開啟遙控器。<br>'+qr(url('host'))+'</section>'}
 $('end').onclick=async()=>{if(online&&confirm('永久刪除此教室所有作答與情報？請先匯出。')){await remove(loc());localStorage.removeItem('ems31.run.'+uid+'.'+id);localStorage.myRooms=JSON.stringify(JSON.parse(localStorage.myRooms||'[]').filter(k=>k!==id));try{await remove(at('libraries/'+uid+'/runs/'+id))}catch{}location.href='./'}}
@@ -731,10 +737,10 @@ $('csv').onclick=()=>{
  if(!['single','multi','branch','chart','sort'].includes(s.type))return
  if(s.type==='chart'&&Poll.config(s).other>=0){
  const b=ballot(root.responses?.['p'+i]?.[k],Poll.config(s))
- if(b)rows.push([id,u.team,'匿名',i+1,s.title,b.choices.map(i=>i+1).join('、')+(b.reply?' · '+b.reply:'')])
+ if(b)rows.push([id,root.groups===1?'':u.team,'匿名',i+1,s.title,b.choices.map(i=>i+1).join('、')+(b.reply?' · '+b.reply:'')])
  return
  }
- const v=root.answers?.['p'+i]?.[k];rows.push([id,u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
+ const v=root.answers?.['p'+i]?.[k];rows.push([id,root.groups===1?'':u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
  })
  spec.slides.forEach((s,i)=>{
  if(s.type==='chart'){
@@ -789,8 +795,12 @@ async function start(){
  }else{
  if(student){
  auto=(await get(loc('groups'))).val()
- if(auto)$('team').parentElement.textContent='自動分組 · '+auto+' 組'
- listen('users/'+uid,u=>{user=u;stopBoard?.();if(u)stopBoard=listen('boards/'+u.team,b=>{board=b||{};paint()});paint()})
+ // Existing room rules require an A–F value even for individual participation.
+ if(auto===1){
+ $('team').parentElement.hidden=true
+ $('login').querySelector('p').textContent='請使用暱稱。僅限虛構案例，請勿填入個資。'
+ }else if(auto)$('team').parentElement.textContent='自動分組 · '+auto+' 組'
+ listen('users/'+uid,u=>{user=u;stopBoard?.();if(u&&auto!==1)stopBoard=listen('boards/'+u.team,b=>{board=b||{};paint()});paint()})
  }
  listen('summary',z=>{summary=z||{};paint()})
  listen('view',v=>{
@@ -808,7 +818,7 @@ async function start(){
  paint()
  })
  }
- setInterval(()=>{if(state&&state.until){let n=Math.ceil(Math.max(0,state.until-(Date.now()+offset)/1000));$('timer').textContent=[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':')}},250)
+ setInterval(()=>{if(state&&!state.slide.untimed&&state.until){let n=Math.ceil(Math.max(0,state.until-(Date.now()+offset)/1000));$('timer').textContent=[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':')}},250)
 }
 start().catch(error)
 

@@ -64,7 +64,7 @@ function show(){
  const bytes=new Blob([JSON.stringify(b)]).size
  node(row,'small','　·　含 '+(b.history?.length||0)+' 份歷史版本約 '+(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':Math.ceil(bytes/1024)+' KB'))
  }
- node(row,'h2',title);node(row,'p',c.slides.length+' 頁　'+ +(c.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'+(b.updated?'　·　'+date(b.updated):''))
+ node(row,'h2',title);node(row,'p',c.slides.length+' 頁　'+ (c.slides.every(s=>s.untimed)?'不計時':+(c.slides.reduce((z,s)=>z+(s.untimed?0:s.seconds),0)/60).toFixed(1)+' 分鐘')+(b.updated?'　·　'+date(b.updated):''))
  let nav=node(row,'nav','')
  button(nav,'開課',async()=>{if(!lib.uid)throw Error('請先回首頁登入講師帳號');let doc=b.draft?lib.draft():base?await original():JSON.parse((await lib.read(b.id)).payload);validate(doc);location.href='live.html?mode=host&room='+await create(doc,+$('groups').value)}).className='hot'
  if(b.draft){

@@ -56,7 +56,7 @@ function update(){
  if(previous&&previous!==content)course.modified=EMSLook.today()
  previous=JSON.stringify(course)
  if(book)schedule();else try{localStorage.emsDraft=JSON.stringify(course);$('status').textContent='已存草稿'}catch{$('status').textContent='無法暫存，請匯出'}
- $('duration').textContent=course.slides.length+' 頁　／　'+(course.slides.reduce((z,s)=>z+s.seconds,0)/60).toFixed(1)+' 分鐘'
+ $('duration').textContent=course.slides.length+' 頁　／　'+(course.slides.every(s=>s.untimed)?'不計時':(course.slides.reduce((z,s)=>z+(s.untimed?0:s.seconds),0)/60).toFixed(1)+' 分鐘')
  $('deck').children[n].textContent=(n+1)+' · '+course.slides[n].title
  clearTimeout(timer)
  try{validate({...course,slides:[course.slides[n]]},true);$('hint').textContent=course.slides[n].answer?.length===0?'請在開課前填寫正確答案編號。':'';timer=setTimeout(()=>{if(window.pack){$('preview').srcdoc=htmlFor(window.pageForPreview(),true)}else $('preview').src='slides.html?preview='+Date.now()},250)}
@@ -227,10 +227,10 @@ function paint(){
  function field(k,title,rows=0){
  let l=document.createElement('label'),el=document.createElement(rows?'textarea':'input')
  l.textContent=title;if(rows)el.rows=rows
- if(k==='seconds')el.type='number'
+
  el.value=k==='paths'?s.paths.map(p=>p.join('｜')).join('\n'):k==='answer'?s.answer.map(i=>i+1).join(','):Array.isArray(s[k])?s[k].join('\n'):s[k]??''
  el.oninput=()=>{let v=el.value
- s[k]=k==='seconds'?+v:k==='paths'?v.split('\n').map(p=>p.split('｜')):k==='answer'?v.split(/[,，、 ]+/).map(i=>+i-1):['items','backs'].includes(k)?v.split('\n'):v
+ s[k]=k==='paths'?v.split('\n').map(p=>p.split('｜')):k==='answer'?v.split(/[,，、 ]+/).map(i=>+i-1):['items','backs'].includes(k)?v.split('\n'):v
  if(k==='answer'&&s.type==='multi')s[k].sort((a,b)=>a-b)
  if(k==='answer')$('form').querySelector('.typeControls small').textContent=''
  update()}
@@ -245,7 +245,30 @@ function paint(){
  course.slides.forEach(page=>page.chapter=name);paint()
  }}
  $('form').append(all)
- field('title','主標題',2);field('sub',s.type==='plain'?'內文（選填）':'引導文字',2);field('seconds','計時秒數')
+ field('title','主標題',2);field('sub',s.type==='plain'?'內文（選填）':'引導文字',2)
+ const timing=document.createElement('div')
+ timing.className='timing'
+ timing.innerHTML='<label>計時秒數<input type=number min=1 max=86400 required></label><div class=row><label><input type=checkbox style="width:auto"> 不計時</label><button type=button>計時設定套用整份</button></div><small role=status></small>'
+ const seconds=timing.querySelector('[type=number]'),off=timing.querySelector('[type=checkbox]'),apply=timing.querySelector('button'),message=timing.querySelector('small')
+ seconds.value=s.seconds;seconds.disabled=off.checked=!!s.untimed
+ seconds.oninput=()=>{message.textContent='';s.seconds=Number(seconds.value);update()}
+ off.onchange=()=>{
+ message.textContent=''
+ seconds.disabled=s.untimed=off.checked
+ if(off.checked&&(!Number.isInteger(s.seconds)||s.seconds<1||s.seconds>86400))seconds.value=s.seconds=60
+ update()
+ }
+ apply.onclick=()=>{
+ if(!off.checked&&!seconds.reportValidity())return
+ const setting=off.checked?'不計時':'每頁 '+s.seconds+' 秒'
+ if(!confirm('將全部 '+course.slides.length+' 頁設為「'+setting+'」？'))return
+ for(const page of course.slides){
+ page.untimed=off.checked
+ if(!off.checked)page.seconds=s.seconds
+ }
+ update();message.textContent='已套用整份教材（'+setting+'）'
+ }
+ $('form').append(timing)
  if(s.type==='plain'){
  const panel=document.createElement('section')
  panel.innerHTML='<b>圖文排版</b><label>每列欄數<select><option value="0">自動</option><option value="1">單欄</option><option value="2">雙欄</option><option value="3">三欄</option><option value="4">四欄</option></select></label>'

@@ -14,13 +14,17 @@ EMSLook.fold($('footer'))
 $('#brand').textContent=document.title=c.name
 $('#notes').hidden=student
 function tick(){
+if(s?.untimed){
+ if(popup&&!popup.closed)popup.document.querySelector('b').textContent=''
+ return
+}
 if(end){left=Math.max(0,Math.ceil((end-Date.now())/1000));if(!left)end=0}
 $('#timer').textContent=(left?end?'Ⅱ ':'▶ ':'時間到 ')+fmt(left)
 $('#timer').className=left?'':'end'
 if(popup&&!popup.closed)popup.document.querySelector('b').textContent=fmt(left)
 }
-function play(){tick();end=end?0:Date.now()+(left||s.seconds)*1000;tick()}
-function reset(){end=0;left=s.seconds;tick()}
+function play(){if(s.untimed)return;tick();end=end?0:Date.now()+(left||s.seconds)*1000;tick()}
+function reset(){end=0;left=s.untimed?0:s.seconds;tick()}
 $('#timer').onclick=play;$('#reset').onclick=reset;setInterval(tick,200)
 function sync(){
 if(!popup||popup.closed)return
@@ -36,9 +40,9 @@ reset();render();main.scrollTop=0;sync()
 }
 let timerVisible=c.timer??true
 function setVisibility(){
- const on=timerVisible
+ const on=timerVisible&&!s.untimed
  $('#timer').hidden=$('#reset').hidden=!on
- $('#visibleTimer').hidden=student||preview||!!window.samplePreview;$('#visibleTimer').textContent=on?'隱藏全課計時器':'顯示全課計時器'
+ $('#visibleTimer').hidden=!!s.untimed||student||preview||!!window.samplePreview;$('#visibleTimer').textContent=on?'隱藏全課計時器':'顯示全課計時器'
 }
 $('#visibleTimer').onclick=()=>{timerVisible=$('#timer').hidden;setVisibility();save()}
 function render(){
@@ -57,7 +61,7 @@ EMSLook.apply(c.appearance||EMSLook.preferences(),sample?c.previewPage:n+1,sampl
 $('#line').style.width=(n+1)/slides.length*100+'%'
 $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
-if(EMSLook.slideFace(main,s,x.step,x.picks,save,play))return
+if(EMSLook.slideFace(main,s,x.step,x.picks,save,s.untimed?null:play))return
 let title=EMSLook.titleHTML(s)
  if(t==='chart'){
  const cfg=Poll.config(s)
@@ -142,7 +146,7 @@ $('#stop').onclick=()=>window.speechSynthesis?.cancel()
 }
 function advance(){if(s.type==='steps'&&x.step<s.items.length){x.step++;render()}else if(n<slides.length-1)go(n+1);else menu()}
 function back(){if(s.type==='steps'&&x.step){x.step--;render()}else go(n-1)}
-function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fresh>重開新梯次</button><p>方向鍵／空白鍵翻頁　T 計時　R 重設　F 全螢幕　M 目錄</p>'+slides.map((v,i)=>'<button class="entry '+(n===i?'hot':'')+'">'+pad(i+1)+'　'+fmt(v.seconds)+'　'+esc(v.title)+'</button>').join('');if($('#timer').hidden){const b=document.createElement('button');b.textContent='顯示計時器';b.onclick=()=>{timerVisible=true;setVisibility();save();dlg.close()};$('#close').after(b)}
+function menu(){dlg.innerHTML='<button id=close>關閉 ×</button><button id=fresh>重開新梯次</button><p>方向鍵／空白鍵翻頁　T 計時　R 重設　F 全螢幕　M 目錄</p>'+slides.map((v,i)=>'<button class="entry '+(n===i?'hot':'')+'">'+pad(i+1)+'　'+(v.untimed?'不計時':fmt(v.seconds))+'　'+esc(v.title)+'</button>').join('');if(!timerVisible){const b=document.createElement('button');b.textContent='顯示計時器';b.onclick=()=>{timerVisible=true;setVisibility();save();dlg.close()};$('#close').after(b)}
  dlg.showModal();$('#close').onclick=()=>dlg.close();$('#fresh').onclick=()=>{if(confirm('清除此裝置本課程的作答與進度？')){data={};dlg.close();go(0)}};dlg.querySelectorAll('.entry').forEach((b,i)=>b.onclick=()=>{dlg.close();go(i)})}
 $('#menu').onclick=menu;$('#next').onclick=advance;$('#prev').onclick=back
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
