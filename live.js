@@ -3,7 +3,23 @@ const params=new URLSearchParams(location.search),id=params.get('room'),mode=par
 let r,last='',draft=[],state,root,uid,user,board={},offset=0,online=false,stopMine,stopBoard,summary={},mine,pageKey='',spec,auto=0
 const path='rooms/'+id,loc=k=>at(path+(k?'/'+k:'')),url=mode=>new URL('live.html?room='+id+'&mode='+mode,location.href).href,base=url('student')
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-if(screenMode){document.body.className='screen';$('full').hidden=false;$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+if(screenMode){
+ document.body.className='screen'
+ const full=$('full'),root=document.documentElement
+ full.hidden=!root.requestFullscreen
+ function syncFull(){
+ const active=!!document.fullscreenElement
+ full.title=active?'退出全螢幕':'進入全螢幕'
+ full.setAttribute('aria-label',full.title)
+ full.querySelector('path').setAttribute('d',active?'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6':'M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6')
+ }
+ full.onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}
+ catch{full.title='無法切換全螢幕，請使用瀏覽器的全螢幕功能'}
+ }
+ document.addEventListener('fullscreenchange',syncFull)
+ syncFull()
+}
 function qr(url){let q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),p='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))p+='M'+j+' '+i+'h1v1h-1z';return '<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+p+'"/></svg>'}
 const isWall=s=>!s.poll&&['cloud','ideas','qa'].includes(s.type)
 let ownPosts={},liked={},stopPosts,stopLikes
@@ -229,7 +245,7 @@ function draw(){
  let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
  $('login').hidden=!student||!!active;$('room').hidden=!$('login').hidden
  $('brand').textContent=r.courseName+(active?'　／　'+r.user.join(' 組 · '):host?'　／　講師':'')
- $('status').textContent='已報到 '+r.members+' 人'+(vote||isWall(s)?'　已答 '+r.submitted+' 人':'')
+ $('status').textContent=host?'已報到 '+r.members+' 人'+(isPoll(s)?'　合計 '+r.submitted+' 票':vote||isWall(s)?'　已答 '+r.submitted+' 人':''):''
  if(student&&!active)return
  $('timer').hidden=r.timer===false
  $('visibility').textContent=r.timer===false?'顯示全課計時器':'隱藏全課計時器'
@@ -251,7 +267,6 @@ function draw(){
  if(!poll){publish.hidden=true;$('layout').classList.remove('pollResults')}
  if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
- if(poll)$('status').textContent=student?'':'已報到 '+r.members+' 人'+(host||publicPoll(state)?'　合計 '+r.submitted+' 票':'')
  let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,r.page+1,r.total)

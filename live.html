@@ -1,5 +1,11 @@
 <!doctype html><html lang=zh-Hant-TW><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>EMS｜即時教室</title><link rel=stylesheet href=ui.css><link rel=stylesheet href=theme.css>
-<header><strong id=brand>EMS　／　即時教室</strong><span id=status>連線中…</span><span id=timer></span><button hidden id=full>全螢幕</button></header><progress id=progress></progress>
+<style>
+#status:empty{display:none}
+.screen #brand{margin-right:auto}
+.screen #full{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:7px;color:#343599;background:#ffffffbe;border:1px solid #bdcbe3}
+.screen #full:hover,.screen #full:focus-visible{background:#e5eaff;outline:2px solid #5356b9}
+</style>
+<header><strong id=brand>EMS　／　即時教室</strong><span id=status>連線中…</span><span id=timer></span><button hidden id=full type=button aria-label="進入全螢幕"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path/></svg></button></header><progress id=progress></progress>
 <main><nav><a href="./">首頁</a><strong id=code></strong><span id=net></span></nav>
 <section hidden id=login><small>STUDENT　／　學員報到</small><h1>加入課堂</h1><p>請依講師分組，使用暱稱。僅限虛構案例，請勿填入個資。</p><input id=name placeholder=暱稱 maxlength=18><label>組別<select id=team><option>A<option>B<option>C<option>D<option>E<option>F</select></label><button class=hot id=join>加入教室</button></section>
 <div hidden id=room>
