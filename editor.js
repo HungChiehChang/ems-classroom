@@ -67,7 +67,7 @@ const itemTypes=['steps','single','multi','cards','sort','branch','task','chart'
 const graded=['single','multi','sort']
 const specifics={
  plain:['blocks','columns','textAlign'],cover:['label','meta'],media:['script'],
- cards:['backs','frontPictures'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
+ sort:['sortReveal'],cards:['backs','frontPictures'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
 function changeType(s,type){
@@ -350,6 +350,17 @@ function paint(){
  }
  if(s.type==='cards')cardEditor(s)
  else if(s.items)field('items','內容或選項，每行一項',4)
+ if(s.type==='sort'){
+ const panel=document.createElement('section')
+ panel.innerHTML='<label>排序答案公布方式<select><option value="class">講師統一公布</option><option value="self">學生送出後自行揭露</option></select></label><small></small>'
+ const select=panel.querySelector('select')
+ select.value=s.sortReveal==='self'?'self':'class'
+ function explain(){
+ panel.querySelector('small').textContent=select.value==='self'?'學生送出後可按「查看答案」，只在本人手機顯示正確順序與解析。全班統計由講師公布。':'學生送出後可修改排序，講師收卷時全班同步看到答案與統計。'
+ }
+ select.onchange=()=>{s.sortReveal=select.value;explain();update()}
+ explain();$('form').append(panel)
+ }
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
 
  if(s.paths)field('paths','每行一條分支，以全形「｜」分段',4)

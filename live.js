@@ -1,6 +1,6 @@
 import {auth,at,login,get,set,onValue,update,remove,push,view} from './cloud.js'
 const params=new URLSearchParams(location.search),id=params.get('room'),mode=params.get('mode'),host=mode==='host',screenMode=mode==='screen',student=!host&&!screenMode
-let r,last='',draft=[],state,root,uid,user,board={},offset=0,online=false,stopMine,stopBoard,summary={},mine,pageKey='',spec,auto=0
+let r,last='',draft=[],state,root,uid,user,board={},offset=0,online=false,stopMine,stopBoard,summary={},mine,myRound,pageKey='',spec,auto=0
 const path='rooms/'+id,loc=k=>at(path+(k?'/'+k:'')),url=mode=>new URL('live.html?room='+id+'&mode='+mode,location.href).href,base=url('student')
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 if(screenMode){
@@ -251,6 +251,62 @@ function optionsForLikes(options,key){
  options.like=({token})=>{if(online)set(loc('likes/'+key+'/'+uid+'/'+token),liked[token]?null:true).catch(error)}
 }
 
+function selfSort(slide){
+ return slide.type==='sort'&&slide.sortReveal==='self'
+}
+// Only the instructor writes these private response slots, after a valid submission.
+// They are separate from the class view, public summary and graded answers.
+function sendSortFeedback(d){
+ const {page,round,show}=d.view,slide=d.course.slides[page]
+ if(show||!selfSort(slide)||!slide.answer?.length)return
+ const key='sort'+page,patch={}
+ const chunks=JSON.stringify({answer:slide.answer,why:slide.why||''}).match(/[\s\S]{1,140}/gu)
+ for(const [studentId,reply] of Object.entries(d.answers?.['p'+page]||{})){
+ if(!d.users?.[studentId]||reply.round!==round||!valid(slide,reply))continue
+ if(d.responses?.[key]?.[studentId]?.[0]?.round===round)continue
+ const token=push(loc('responses')).key
+ patch['responses/'+key+'/'+studentId]=chunks.map(text=>({text,round,token}))
+ }
+ if(Object.keys(patch).length)update(loc(),patch).catch(error)
+}
+function reviewSort(area,slide,submitted){
+ const panel=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p')
+ button.type='button';button.textContent='查看答案'
+ message.setAttribute('role','status');message.textContent='已送出，可自行查看正確順序。'
+ panel.className='sortReviewAction';panel.append(message,button);area.append(panel)
+ const {page,round}=r
+ button.onclick=()=>{
+ if(!online){message.textContent='請連線後再試。';return}
+ button.disabled=true;message.textContent='正在取得個人答案…'
+ let done=false
+ const stop=onValue(loc('responses/sort'+page+'/'+uid),snap=>{
+ const parts=snap.val()
+ if(done||!panel.isConnected||!Array.isArray(parts)||parts[0]?.round!==round)return
+ const {answer,why}=JSON.parse(parts.map(part=>part.text).join(''))
+ if(!valid(slide,{values:answer}))return
+ done=true;stop();clearTimeout(timeout)
+ const correct=answer.every((value,i)=>value===submitted[i])
+ const review=document.createElement('section')
+ review.className='sortReview'
+ review.innerHTML='<h2>'+(correct?'順序正確':'順序有誤')+'</h2>'
+ function list(title,values){
+ const heading=document.createElement('h3'),ol=document.createElement('ol')
+ heading.textContent=title
+ for(const i of values){const li=document.createElement('li');li.textContent=slide.items[i];ol.append(li)}
+ review.append(heading,ol)
+ }
+ if(!correct)list('你的排序',submitted)
+ list('正確順序',answer)
+ if(why){const p=document.createElement('p');p.textContent='解析　'+why;review.append(p)}
+ area.replaceChildren(review)
+ review.tabIndex=-1;review.focus();review.scrollIntoView({block:'start'})
+ },()=>{message.textContent='目前無法取得答案。';button.disabled=false;done=true;clearTimeout(timeout)})
+ const timeout=setTimeout(()=>{
+ stop()
+ if(!done){message.textContent='尚未收到答案，請確認講師操作頁已連線後再試。';button.disabled=false}
+ },8000)
+ }
+}
 function sortEditor(area,items,order){
  const help=document.createElement('p'),list=document.createElement('ol'),status=document.createElement('div')
  help.textContent='拖曳左側把手，或按右側 ↑ ↓ 調整順序。'
@@ -266,6 +322,7 @@ function sortEditor(area,items,order){
  number()
  status.textContent='第 '+(from+1)+' 項已移至第 '+(to+1)+' 位'
  const submit=area.querySelector('#submit')
+ area.querySelector('.sortReviewAction')?.remove()
  if(submit)submit.textContent=r.mine?'更新答案':'送出答案'
  }
  function number(){
@@ -359,7 +416,7 @@ function draw(){
  if(!poll){publish.hidden=true;$('layout').classList.remove('pollResults')}
  if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
- let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,selfSort(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,r.page+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
@@ -399,7 +456,10 @@ function draw(){
  if(isWall(s))return wallUI()
  draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]
  function choices(){
- if(t==='sort'&&active)sortEditor(a,items,draft)
+ if(t==='sort'&&active){
+ sortEditor(a,items,draft)
+ if(!r.mine)a.firstChild.append(selfSort(s)?'送出後可自行查看答案。':'答案由講師統一公布。')
+ }
  else{
  a.innerHTML='<div class=stack>'+items.map((item,i)=>'<button data-i='+i+' class="'+(draft.includes(i)?'on':'')+'" '+(!active||r.show?'disabled':'')+'>'+(t==='sort'?i+1:String.fromCharCode(65+i))+'　'+esc(item)+'</button>').join('')+'</div>'
  if(active&&!r.show)a.querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;if(t==='multi')draft=draft.includes(i)?draft.filter(k=>k!==i):[...draft,i];else draft=[i];choices()})
@@ -408,6 +468,11 @@ function draw(){
  a.insertAdjacentHTML('beforeend','<button class=hot id=submit>'+(r.mine?'已送出 · 更新答案':'送出答案')+'</button>')
  const submit=$('submit')
  if(t==='sort'){
+ if(selfSort(s)&&valid(s,{values:r.mine})&&myRound===r.round)reviewSort(a,s,[...r.mine])
+ else if(r.mine&&!selfSort(s)){
+ const waiting=document.createElement('p')
+ waiting.textContent='已送出，等候講師統一公布。';waiting.className='sortReviewAction';a.append(waiting)
+ }
  // A tap immediately after dragging may not generate a compatibility click.
  let touch
  submit.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true})
@@ -425,6 +490,7 @@ function draw(){
  if(!draft.length||a.querySelector('.moving'))return
  submit.disabled=true;submit.textContent='送出中…'
  const ok=await api({a:'answer',page:r.page,round:r.round,v:[...draft]})
+ if(ok&&selfSort(s)&&submit.isConnected&&!a.querySelector('.sortReviewAction')&&JSON.stringify(draft)===JSON.stringify(r.mine)&&myRound===r.round)reviewSort(a,s,[...r.mine])
  submit.disabled=false;submit.textContent=ok?'已送出 · 更新答案':'重試送出'
  }
  }
@@ -491,7 +557,7 @@ async function control(cmd,to){
  if(!confirm(isPoll(s)?'清空本頁所有手機票、手動票和其他回覆？':'清除本頁所有答案？'))return
  const resetView={...view(spec,j,0,v.round+1),timer:v.timer!==false,...root.pollSettings?.['p'+j]}
  if(resetView.slide.poll)resetView.slide.limit=pollConfig(resetView).mode==='manual'?0:5
- await update(loc(),{view:resetView,['manual/p'+j]:null,['answers/p'+j]:null,['responses/p'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
+ await update(loc(),{view:resetView,['manual/p'+j]:null,['answers/p'+j]:null,['responses/p'+j]:null,['responses/sort'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
  if(s.type==='plain'&&cmd==='reveal')return
  if(cmd==='reveal'&&isPoll(s)){
@@ -591,6 +657,7 @@ async function start(){
  }
  const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v)
  if(canonical(z)!==canonical(d.summary))set(loc('summary'),z).catch(error)
+ if(!state.closing)sendSortFeedback(d)
  if(!state.closing)paint()
  else if(!r){$('room').hidden=false;$('commands').hidden=false;$('controls').hidden=false;$('net').textContent='前次收卷未完成，按重新開放後再收卷。';$('reveal').textContent='重新開放'}
  })
@@ -607,12 +674,12 @@ async function start(){
  $('net').textContent=online?'● 已連線':'重新連線中…'
  if(state?.page!==v.page||state?.round!==v.round||state?.show!==v.show)editingVote=false
  state=v
- if(student&&pageKey!==v.page){mine=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
+ if(student&&pageKey!==v.page){mine=null;myRound=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
  if(isWall(v.slide)||v.slide.poll){
  stopPosts=listen('responses/p'+v.page+'/'+uid,m=>{ownPosts=m||{};paint()})
  if(v.slide.type==='qa')stopLikes=listen('likes/p'+v.page+'/'+uid,m=>{liked=m||{};paint()})
  }
- stopMine?.();stopMine=listen('answers/p'+v.page+'/'+uid,m=>{mine=m?.values;paint()})}
+ stopMine?.();stopMine=listen('answers/p'+v.page+'/'+uid,m=>{mine=m?.values;myRound=m?.round;paint()})}
  paint()
  })
  }

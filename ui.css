@@ -12,3 +12,9 @@
 .sortList button{width:44px;height:44px;font-size:22px;padding:0;touch-action:manipulation}
 .sortStatus{min-height:1.6em;font-size:14px;color:#343599;margin-bottom:8px}
 .sortList~#submit{width:100%;touch-action:manipulation;min-height:44px;scroll-margin-bottom:12vh}
+.sortReviewAction{margin:12px 0;text-align:center}
+.sortReviewAction button{width:100%;min-height:44px}
+.sortReview h2,.sortReview h3{margin:.4em 0;color:#333486}
+.sortReview ol{padding-left:1.7em;margin:.5em 0 1em}
+.sortReview li{padding:.28em .35em;border-bottom:1px solid #dbe4f3}
+.sortReview p{white-space:pre-line}
