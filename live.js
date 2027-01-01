@@ -429,7 +429,6 @@ function draw(){
  if(screenMode){
  const target=$('layout').firstElementChild
  document.querySelector('main').scrollTop=0
- $('line').style.width=(r.page+1)/r.total*100+'%'
  const fixed=EMSLook.slideFace(target,s,r.step)
  if(!fixed)target.innerHTML=EMSLook.titleHTML(s)+'<div id=activity></div><div id=results></div>'
  target.insertAdjacentHTML('beforeend','<div id=ranks></div>')
@@ -633,7 +632,7 @@ async function start(){
  if(!auth||!/^\d{6}$/.test(id)){location.replace('./');return}
  uid=await login(!host)
  if(host&&(!uid||auth.currentUser.isAnonymous)){location.replace('./?resume='+id);return}
- $('code').textContent='教室 '+id;$('project').href=url('screen');$('edit').href='editor.html?room='+id
+ $('code').textContent='教室 '+id;$('project').href=url('screen')
  onValue(at('.info/connected'),s=>{online=!!s.val();$('net').textContent=online?'● 已連線':'重新連線中…'})
  onValue(at('.info/serverTimeOffset'),s=>offset=s.val()||0)
  if(host){
