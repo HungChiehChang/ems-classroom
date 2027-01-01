@@ -296,21 +296,7 @@ function draw(){
  a.innerHTML='<button id=say>▶ 朗讀交班</button><details><summary>逐字稿</summary>'+esc(s.script)+'</details><label>本機影音<input type=file accept="audio/*,video/*"></label><div id=player></div>'
  $('say').onclick=()=>{let u=new SpeechSynthesisUtterance(s.script);u.lang='zh-TW';speechSynthesis.speak(u)}
  a.querySelector('input').onchange=e=>{let f=e.target.files[0];if(f){let v=document.createElement(f.type.startsWith('video')?'video':'audio');v.controls=true;v.src=URL.createObjectURL(f);$('player').replaceChildren(v)}}
- }else if(t==='cards'&&items.some((_,i)=>s.frontPictures?.['c'+i])){
- const grid=document.createElement('div');grid.className='liveCards';a.append(grid)
- items.forEach((front,i)=>{
- const button=document.createElement('button'),img=EMSLook.cardImage(s,i)
- const number=document.createElement('small');number.textContent=String(i+1).padStart(2,'0')+'　↻'
- function flip(back){
- button.setAttribute('aria-pressed',String(back))
- button.replaceChildren(number)
- if(!back&&img)button.append(img)
- button.append(back?s.backs[i]:front)
- button.onclick=()=>flip(!back)
- }
- flip(false);grid.append(button)
- })
- }else if(t==='cards')a.innerHTML=items.map((v,i)=>'<details><summary>'+esc(v)+'</summary>'+esc(s.backs[i])+'</details>').join('')
+ }else if(t==='cards')a.append(EMSLook.flashcards(s))
  else if(t==='cover')a.innerHTML='<section><strong>'+esc(s.label)+'</strong><p>'+esc(s.meta)+'</p></section>'
  else a.innerHTML=items.slice(0,t==='steps'?r.step:items.length).map(v=>'<section>'+esc(v)+'</section>').join('')
 }

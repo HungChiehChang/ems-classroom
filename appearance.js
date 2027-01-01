@@ -115,6 +115,85 @@ if(home){
  modal.showModal()
  }
 }
+function flashcards(s,picks=[],save=()=>{}){
+ const grid=document.createElement('div')
+ grid.className='flipGrid '+(document.querySelector('article')?'cards':'liveCards')
+ s.items.forEach((text,i)=>{
+ const b=document.createElement('button'),index=document.createElement('small')
+ const front=document.createElement('span'),back=document.createElement('span'),img=cardImage(s,i)
+ index.textContent=String(i+1).padStart(2,'0')+' ↻'
+ front.className='front';back.className='back'
+ if(img){front.append(img);img.onload=queueFit}
+ if(text)front.append(text)
+ back.textContent=s.backs[i]
+ b.append(index,front,back)
+ function show(value){
+ b.classList.toggle('selected',value)
+ b.setAttribute('aria-pressed',String(value))
+ }
+ show(picks.includes(i))
+ b.onclick=()=>{
+ const pos=picks.indexOf(i)
+ if(pos<0)picks.push(i);else picks.splice(pos,1)
+ show(pos<0);save()
+ }
+ grid.append(b)
+ })
+ queueFit()
+ return grid
+}
+let frame
+function queueFit(){
+ cancelAnimationFrame(frame)
+ frame=requestAnimationFrame(()=>{
+ const grid=document.querySelector('.flipGrid')
+ if(grid&&grid.clientWidth)fitCards(grid)
+ })
+}
+window.addEventListener('resize',queueFit)
+document.fonts?.addEventListener('loadingdone',queueFit)
+function fitCards(grid){
+ const main=grid.closest('main'),article=grid.closest('article')
+ const width=grid.clientWidth,n=grid.childElementCount,images=[...grid.querySelectorAll('img')]
+ const base=parseFloat(getComputedStyle(main).fontSize)
+ const top=grid.getBoundingClientRect().top
+ const available=article?main.getBoundingClientRect().bottom-top-main.scrollTop-parseFloat(getComputedStyle(main).paddingBottom)-3:
+ innerHeight*.90-top-scrollY-5
+ const height=Math.max(base*5,available)
+ const maxCols=Math.min(n,6,Math.max(1,Math.floor(width/(base*(images.length?8:9)))))
+ const mean=Array.from(grid.children,b=>Math.max(b.children[1].textContent.length,b.children[2].textContent.length)).reduce((a,b)=>a+b,0)/n
+ const target=images.length?11:Math.min(45,Math.max(9,mean*.85))
+ function apply(cols,font,picture){
+ grid.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))'
+ grid.style.fontSize=font+'px'
+ grid.style.setProperty('--card-height',picture+'px')
+ }
+ // Measure both faces in their shared grid cell before choosing a layout.
+ let best
+ for(let cols=1;cols<=maxCols;cols++){
+ const rows=Math.ceil(n/cols),empty=(rows*cols-n)/n
+ for(const scale of [1.08,1,.92,.84,.76,.7]){
+ const font=Math.max(base*scale,article&&innerWidth>innerHeight*1.25?base*.7:Math.min(base,16))
+ const cell=width/cols-font*1.6
+ const ideal=Math.min(height/rows,font*13)
+ for(const fraction of images.length?[1,.84,.68,.52,.36,.22]:[0]){
+ const picture=images.length?Math.max(font*2.6,ideal*fraction):0
+ apply(cols,font,picture)
+ const used=grid.getBoundingClientRect().height
+ const excess=Math.max(0,used-height)
+ const imageSize=images.reduce((sum,img)=>{
+ const ratio=img.naturalWidth/img.naturalHeight||1
+ return sum+Math.min(cell/Math.sqrt(ratio),picture*Math.sqrt(ratio))
+ },0)/(images.length||1)
+ const score=scale*5+imageSize/base*.32-empty*2.5-Math.abs(Math.log(Math.max(1,cell/font)/target))*.85-(excess?20+excess/base:0)
+ if(!best||score>best.score)best={score,cols,font,picture}
+ if(!excess)break
+ }
+ if(!images.length&&best.score>0&&best.cols===cols)break
+ }
+ }
+ if(best)apply(best.cols,best.font,best.picture)
+}
 function cardImage(s,i){
  const src=s.frontPictures?.['c'+i]
  if(typeof src!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(src))return
@@ -193,7 +272,7 @@ function fold(row){
  try{open=sessionStorage.getItem(key)!=='closed'}catch{}
  show(open)
 }
-window.EMSLook={cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
+window.EMSLook={flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 

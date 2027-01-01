@@ -132,7 +132,11 @@ $('#url').value=url
 function qr(){try{url=new URL($('#url').value).href;if(!/^https?:/.test(url))throw Error();const q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),path='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))path+='M'+j+' '+i+'h1v1h-1z';$('#code').innerHTML='<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+path+'"/></svg>'}catch{$('#code').textContent='請提供可由手機開啟的網址'}}
 $('#gen').onclick=qr;if(url)qr();return}
 if(t==='steps'||t==='task')body=rows(items.slice(0,t==='task'?items.length:x.step))+(t==='task'?action('開始／暫停計時'):'')
-if(t==='cards')body=items.map((v,i)=>'<button data-i="'+i+'" class="'+(x.picks.includes(i)?'selected':'')+'"><small>0'+(i+1)+'　↻</small>'+esc(x.picks.includes(i)?s.backs[i]:v)+'</button>').join('')
+if(t==='cards'){
+ main.innerHTML=title
+ main.append(EMSLook.flashcards(s,x.picks,save))
+ return
+}
 if(t==='branch')body=x.path==null?opts(items):rows(s.paths[x.path])+action('返回決策點')
 if(t==='single'||t==='multi')body=opts(items)
 if(t==='sort')body=x.order.map((i,j)=>'<div class=item draggable=true data-j="'+j+'">'+(j+1)+'　<span>'+esc(items[i])+'</span><button data-m="-1">↑</button><button data-m="1">↓</button></div>').join('')
@@ -141,13 +145,8 @@ let correct=JSON.stringify(t==='sort'?x.order:[...x.picks].sort((a,b)=>a-b))===J
 body+=x.show?'<div class=feedback>'+(correct?'答對了':'再核對一下')+'　'+(t==='sort'?'':'答案 '+s.answer.map(i=>String.fromCharCode(65+i)).join('、')+'　')+esc(s.why)+'</div>'+action('重新作答'):action('揭曉答案與解析')
 }
 if(t==='media')body='<div class=row>'+action('▶ 朗讀交班')+action('停止','stop')+'<label>選取音訊或影片<input hidden type=file accept="audio/*,video/*"></label></div><div id=player></div><details><summary>顯示逐字稿</summary>'+esc(s.script)+'</details>'
-main.innerHTML=title+'<section class="'+(t==='cards'?'cards':'')+'">'+body+'</section>'
-if(t==='cards')main.querySelectorAll('.cards button').forEach((button,i)=>{
- if(x.picks.includes(i))return
- const img=EMSLook.cardImage(s,i)
- if(img)button.querySelector('small').after(img)
-})
-main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;x.show=false;if(t==='branch')x.path=i;else if(['multi','cards'].includes(t))x.picks=x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i];else x.picks=[i];render()})
+main.innerHTML=title+'<section>'+body+'</section>'
+main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;x.show=false;if(t==='branch')x.path=i;else if(t==='multi')x.picks=x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i];else x.picks=[i];render()})
 function move(i,j){if(j<0||j>=items.length)return;x.order.splice(j,0,x.order.splice(i,1)[0]);x.show=false;render()}
 main.querySelectorAll('[data-j]').forEach((b,j)=>{b.ondragstart=e=>{drag=j;e.dataTransfer.setData('text/plain',j)};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();move(drag,j)};b.querySelectorAll('button').forEach(v=>v.onclick=()=>move(j,j+Number(v.dataset.m)))})
 if($('#act'))$('#act').onclick=()=>{if(t==='task')return play();if(t==='branch')delete x.path;else if(x.show){x.show=false;x.picks=[];x.order=items.map((_,i)=>i)}else x.show=true;render()}

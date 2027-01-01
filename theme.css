@@ -218,10 +218,20 @@ article .pollOptions.twoColumns button{font-size:1.65cqw;line-height:1.25;paddin
 
 .cardFront{display:block;max-width:100%;width:100%;height:clamp(100px,19vh,260px);object-fit:contain;margin:.3em auto}
 .cardRows .cardFront{height:110px}
-article .cards button:has(.cardFront){min-width:0;grid-template-columns:minmax(0,1fr);padding:.65em;overflow-wrap:anywhere}
-article .cards .cardFront{height:12cqw}
-.liveCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14em),1fr));gap:.7em;margin:1em 0}
-.liveCards button{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;background:#f4f7fd;color:#172b51;border:1px solid #c6d5ea;padding:.85em;font:inherit}
-.liveCards button small{display:block;color:#393ba2;margin-bottom:.3em}
-.liveCards button[aria-pressed=true]{background:#dce6ff;border-color:#393ba2}
-@media(max-aspect-ratio:5/4){article .cards .cardFront{height:21vh}}
+
+article main:has(.flipGrid){align-content:start;padding-block:1cqw}
+article main:has(.flipGrid) h1{margin:.15em 0}
+article main:has(.flipGrid) p{margin:.2em 0 .55em}
+#layout:has(.flipGrid)>div{min-width:0}
+.flipGrid{display:grid;gap:.42em;min-width:0;clear:both}
+.liveCards{margin-top:.45em}
+.flipGrid button,.cards.flipGrid button{font:inherit;line-height:1.32;white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:2.55em;padding:.46em .62em;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45em;align-items:center;align-content:center;text-align:left;border:1px solid #c6d5ea;color:#172b51;background:#f4f7fd;border-radius:.55em}
+.flipGrid button small{font-size:.65em;letter-spacing:0;white-space:nowrap;color:#393ba2;font-weight:bold}
+.flipGrid button span{grid-area:1/2;min-width:0}
+.flipGrid button:not([disabled]):has(img){grid-template-columns:minmax(0,1fr);position:relative;padding-block:1.28em .28em;text-align:center}
+.flipGrid button:has(img) small{position:absolute;top:.21em;left:.8em}
+.flipGrid button:has(img) span{grid-area:1/1}
+.flipGrid button.selected .front,.flipGrid button:not(.selected) .back{visibility:hidden}
+.flipGrid button.selected{background:#dce6ff;border-color:#393ba2}
+.flipGrid .cardFront{height:auto;max-height:var(--card-height,18vh);margin:0 auto}
+.flipGrid .front:has(img){display:grid;gap:.14em}
