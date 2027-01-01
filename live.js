@@ -525,6 +525,126 @@ function calculate(d){
  const scores=Object.keys(groups).filter(g=>groups[g]).map(g=>[g,+(points[g]/groups[g]).toFixed(2)]).sort((a,b)=>b[1]-a[1])
  return {groups,members:Object.keys(users).length,submitted:isWall(s)?collect(d,d.view.page).submitted:votes.length,counts:(s.items||[]).map((_,i)=>votes.filter(v=>v.values.includes(i)).length),correct:votes.filter(v=>correct(s,v)).length,scores}
 }
+// Only share fields meant for student reading, never the editor's slide objects.
+function readingPages(course){
+ function pick(obj,keys){
+ return Object.fromEntries(keys.filter(k=>['string','number','boolean'].includes(typeof obj[k])).map(k=>[k,obj[k]]))
+ }
+ return course.slides.map(s=>{
+ const page=pick(s,['type','title','chapter','sub','picture','caption'])
+ if(s.type==='plain'){
+ Object.assign(page,pick(s,['columns','textAlign']))
+ page.blocks=s.blocks.map(b=>({heading:'',text:'',...pick(b,['heading','text','picture','pictureScale','textAlign'])}))
+ }
+ if(s.type==='cover')Object.assign(page,pick(s,['label','meta']))
+ if(s.type==='media')Object.assign(page,pick(s,['script']))
+ if(Array.isArray(s.items))page.items=(s.type==='chart'?Poll.config(s).items:s.items).map(String)
+ if(s.type==='cards'&&s.frontPictures)page.frontPictures=pick(s.frontPictures,s.items.map((_,i)=>'c'+i))
+ return page
+ })
+}
+let reading=null,menuPages=null,lastReading=null
+if(host){
+ const toggle=$('allowReading')
+ toggle.onclick=async()=>{
+ if(!online||!root){$('net').textContent='請連線後再切換學生翻頁。';return}
+ toggle.disabled=true
+ try{await set(loc('summary/readingPages'),root.summary?.readingPages?null:readingPages(spec))}
+ catch(e){error(e)}finally{toggle.disabled=false}
+ }
+}
+if(student){
+ function go(index){
+ if(!Array.isArray(summary.readingPages)||!state||!user)return
+ if(index<0||index>=state.total)return
+ reading=index===state.page?null:index
+ syncReading()
+ $('readerNav').scrollIntoView({block:'start'})
+ }
+ $('readerPrev').onclick=()=>go((reading??state.page)-1)
+ $('readerNext').onclick=()=>go((reading??state.page)+1)
+ $('readerMenu').onchange=e=>go(Number(e.target.value))
+ $('readerFollow').onclick=()=>go(state.page)
+}
+function renderReading(page){
+ const box=$('readerContent')
+ box.replaceChildren()
+ const text=(tag,value)=>{
+ if(!value)return
+ const el=document.createElement(tag);el.textContent=value;box.append(el)
+ }
+ text('small',page.chapter)
+ text('small',page.label)
+ text('h1',page.title)
+ text('p',page.sub)
+ text('p',page.meta)
+ const img=EMSLook.picture(page)
+ if(img)box.append(img)
+ if(page.type==='plain'){
+ for(const el of box.querySelectorAll('h1,p'))el.style.textAlign=EMSLook.alignment(page)
+ box.append(EMSLook.plain(page))
+ }
+ if(page.type==='media')text('p',page.script)
+ if(page.items){
+ const list=document.createElement('ol')
+ page.items.forEach((item,i)=>{
+ const li=document.createElement('li')
+ const front=EMSLook.cardImage(page,i)
+ if(front)li.append(front)
+ li.append(item);list.append(li)
+ })
+ box.append(list)
+ }
+ if(['single','multi','sort','branch','chart','qa','cloud','ideas','cards','join'].includes(page.type)){
+ text('p','瀏覽模式僅供閱讀。請跟隨講師，在課堂進行到這一頁時參與互動。')
+ }
+}
+function syncReading(){
+ const pages=host?root?.summary?.readingPages:summary.readingPages
+ const enabled=Array.isArray(pages)&&pages.length===state?.total
+ if(host){
+ $('allowReading').setAttribute('aria-pressed',String(enabled))
+ $('allowReading').textContent='學生自行翻頁　'+(enabled?'開':'關')
+ return
+ }
+ if(!student)return
+ const nav=$('readerNav'),menu=$('readerMenu'),box=$('readerContent')
+ const allowed=enabled&&!!user
+ nav.hidden=!allowed
+ if(!allowed){
+ reading=null
+ if(menuPages){menu.replaceChildren();menuPages=null}
+ }else if(!menuPages){
+ menu.replaceChildren(...pages.map((p,i)=>new Option((i+1)+' · '+(p.chapter?p.chapter+' ／ ':'')+p.title,i)))
+ menuPages=pages
+ }
+ const browsing=reading!==null,changed=lastReading!==reading
+ if(changed){
+ document.querySelectorAll('dialog.zoomPicture[open]').forEach(d=>d.close())
+ window.speechSynthesis?.cancel()
+ if(browsing)renderReading(pages[reading])
+ else box.replaceChildren()
+ if(!allowed&&lastReading!==null)window.scrollTo(0,0)
+ lastReading=reading
+ }
+ box.hidden=!browsing
+ $('layout').hidden=browsing
+ if(!state)return
+ $('timer').hidden=browsing||state.timer===false
+ const current=reading??state.page
+ $('progress').value=current+1
+ if(!allowed){
+ if(changed)EMSLook.apply(state.appearance,current+1,state.total)
+ return
+ }
+ menu.value=String(current)
+ $('readerPrev').disabled=current===0
+ $('readerNext').disabled=current===pages.length-1
+ $('readerFollow').hidden=!browsing
+ $('readerState').textContent=(browsing?'自行瀏覽':'跟隨講師')+'　'+(current+1)+' / '+pages.length
+ $('readerFollow').textContent='跟隨講師 · 第 '+(state.page+1)+' 頁'
+ EMSLook.apply(state.appearance,current+1,state.total)
+}
 function paint(){
  if(!state)return
  const v=state,z=host?calculate(root):summary
@@ -532,6 +652,7 @@ function paint(){
  if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,Object.values(root.boards?.[g]||{}).reverse().slice(0,60)]))})
  if(host&&isPoll(v.slide))r.submitted=pollData(root).total
  draw()
+ syncReading()
  $('ranks').textContent=v.show&&v.scores?.length?'累計平均答對題數　'+v.scores.map(([g,n])=>g+' 組 '+n).join('　·　'):''
 }
 async function control(cmd,to){
@@ -626,7 +747,7 @@ $('csv').onclick=()=>{
  })
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.download='EMS-'+id+'.csv';a.click()
 }
-function gone(){state=null;$('room').hidden=$('login').hidden=true;$('status').textContent='教室不存在或已關閉'}
+function gone(){state=null;summary={};syncReading();$('room').hidden=$('login').hidden=true;$('status').textContent='教室不存在或已關閉'}
 function listen(k,fn){return onValue(loc(k),snap=>fn(snap.val()),error)}
 async function start(){
  if(!auth||!/^\d{6}$/.test(id)){location.replace('./');return}
@@ -655,7 +776,12 @@ async function start(){
  z.wall={page:state.page,round:state.round,...(Object.keys(posts).length?{posts}:{})}
  }
  const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v)
- if(canonical(z)!==canonical(d.summary))set(loc('summary'),z).catch(error)
+ // Update only live statistics. The instructor switch owns the reading copy.
+ const stats={}
+ for(const k of ['members','submitted','poll','wall']){
+ if(canonical(z[k])!==canonical(d.summary?.[k]))stats[k]=z[k]??null
+ }
+ if(Object.keys(stats).length)update(loc('summary'),stats).catch(error)
  if(!state.closing)sendSortFeedback(d)
  if(!state.closing)paint()
  else if(!r){$('room').hidden=false;$('commands').hidden=false;$('controls').hidden=false;$('net').textContent='前次收卷未完成，按重新開放後再收卷。';$('reveal').textContent='重新開放'}
