@@ -1,9 +1,30 @@
-<!doctype html><html lang=zh-Hant-TW><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>EMS｜即時教室</title><link rel=stylesheet href=ui.css><link rel=stylesheet href=theme.css>
+<!doctype html><html lang=zh-Hant-TW><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>EMS｜即時教室</title><link rel=stylesheet href=ui.css id=uiStyle><link rel=stylesheet href=style.css media="not all" id=slideStyle>
+<script>
+if(new URLSearchParams(location.search).get('mode')==='screen'){
+ document.getElementById('uiStyle').disabled=true
+ document.getElementById('slideStyle').media='all'
+}
+</script><link rel=stylesheet href=theme.css>
 <style>
 #status:empty{display:none}
-.screen #brand{margin-right:auto}
-.screen #full{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:7px;color:#343599;background:#ffffffbe;border:1px solid #bdcbe3}
-.screen #full:hover,.screen #full:focus-visible{background:#e5eaff;outline:2px solid #5356b9}
+.projector #brand{color:var(--ink)}
+.projector #full{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:7px;color:#343599;background:#ffffffbe;border:1px solid #bdcbe3}
+.projector #full:hover,.projector #full:focus-visible{background:#e5eaff;outline:2px solid #5356b9}
+
+.projector #timer{background:#19365d;padding:.25em .65em;border-radius:.5em}
+.projector footer nav{display:flex;align-items:center;gap:1em;font-size:.88em}
+.projector #net{color:var(--soft)}
+.projector #progress{display:none}
+.projector #layout :is(.hero,.withPicture)>.slidePicture{width:100%;margin:0;float:none;max-height:34cqw}
+.projector #layout.pollResults .withPicture{display:block}
+.projector #activity:empty,.projector #results:empty,.projector #ranks:empty{display:none}
+.projector #results .bar{background:#dae3f6;overflow:hidden}
+.projector #results .bar>div{height:100%;background:var(--blue)}
+.projector #ranks{font-size:.82em;margin-top:.6em}
+.projector .pollOptions>button:disabled{opacity:1;cursor:default}
+.projector .pollOptions>button:hover{outline:none}
+.projector #activity:has(.qr){text-align:center}
+.projector .qr{width:min(23cqw,35vh)}
 </style>
 <header><strong id=brand>EMS　／　即時教室</strong><span id=status>連線中…</span><span id=timer></span><button hidden id=full type=button aria-label="進入全螢幕"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path/></svg></button></header><progress id=progress></progress>
 <main><nav><a href="./">首頁</a><strong id=code></strong><span id=net></span></nav>
@@ -13,4 +34,15 @@
 <nav hidden id=commands><button data-c=prev>←</button><button data-c=next class=hot>下一步 →</button><button data-c=visibility id=visibility>計時器顯示</button><button data-c=play>計時／暫停</button><button data-c=reset>重設</button><button data-c=reveal id=reveal>收卷揭曉</button><button data-c=clear>重答</button></nav>
 <div id=layout><div><small id=chapter></small><h1 id=question></h1><p id=sub></p><div id=activity></div><div id=results></div><div id=ranks></div><section hidden id=note></section></div>
 <aside hidden id=teamPanel><section><small id=teamTitle></small><div id=compose><textarea maxlength=300 rows=3 id=text placeholder="輸入觀察、來源或待確認事項"></textarea><button class=hot id=send>分享給同組</button></div><div id=board></div></section></aside></div>
-</div></main><script src=appearance.js></script><script src=qr.js></script><script src=firebase-config.js></script><script type=module src=live.js></script></html>
+</div></main><script>
+if(document.getElementById('slideStyle').media==='all'){
+ document.body.className='projector'
+ const deck=document.createElement('article'),main=document.querySelector('main'),head=document.querySelector('header')
+ const footer=document.createElement('footer'),line=document.createElement('div')
+ head.querySelector('#brand').after(document.getElementById('chapter'))
+ footer.append(main.querySelector('nav'))
+ line.id='line'
+ deck.append(head,main,footer,line)
+ document.body.prepend(deck)
+}
+</script><script src=appearance.js></script><script src=qr.js></script><script src=firebase-config.js></script><script type=module src=live.js></script></html>

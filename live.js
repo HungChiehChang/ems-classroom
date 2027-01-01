@@ -4,7 +4,7 @@ let r,last='',draft=[],state,root,uid,user,board={},offset=0,online=false,stopMi
 const path='rooms/'+id,loc=k=>at(path+(k?'/'+k:'')),url=mode=>new URL('live.html?room='+id+'&mode='+mode,location.href).href,base=url('student')
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 if(screenMode){
- document.body.className='screen'
+ document.body.className='projector'
  const full=$('full'),root=document.documentElement
  full.hidden=!root.requestFullscreen
  function syncFull(){
@@ -81,10 +81,15 @@ function pollUI(reset){
  if(pic)pic.hidden=canSee||student
  const toggle=(el,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
  $('sub').textContent=canSee?(cfg.multi?'複選統計 · 百分比按總票數計算':'投票統計'):closed?'投票已結束':!enabled?'請舉手投票。':voting||!student?(cfg.multi?'複選':'單選')+(cfg.mode==='mixed'?' · 請勿重複舉手':''):''
+ if(screenMode)$('sub').textContent=v.slide.sub||''
  $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'統計（僅講師）':'統計／公開'
  function showOptions(panelForOptions){
  const list=Poll.optionList(panelForOptions,student?1:cfg.columns)
- for(const item of cfg.items){const p=document.createElement('p');p.textContent=item;list.append(p)}
+ for(const item of cfg.items){
+ const option=document.createElement(screenMode?'button':'p')
+ if(screenMode)option.disabled=true
+ option.textContent=item;list.append(option)
+ }
  }
  if(reset){
  currentManual=null
@@ -144,6 +149,11 @@ function pollUI(reset){
  }
  sync()
  }else if(!closed&&!canSee&&(!student||!enabled)){
+ if(screenMode){
+ const hint=document.createElement('small')
+ hint.textContent=enabled?(cfg.multi?'複選':'單選'):'請舉手投票。'
+ panel.append(hint)
+ }
  showOptions(panel)
  }
  }
@@ -277,11 +287,28 @@ function draw(){
  $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
  }
  $('chapter').textContent=r.chapterLabel??s.chapter??''
+ if(screenMode){
+ const target=$('layout').firstElementChild
+ document.querySelector('main').scrollTop=0
+ $('line').style.width=(r.page+1)/r.total*100+'%'
+ const fixed=EMSLook.slideFace(target,s,r.step)
+ if(!fixed)target.innerHTML=EMSLook.titleHTML(s)+'<div id=activity></div><div id=results></div>'
+ target.insertAdjacentHTML('beforeend','<div id=ranks></div>')
+ EMSLook.slidePicture(target,s)
+ if(fixed)return
+ if(vote&&!poll&&!r.show){
+ const section=document.createElement('section')
+ section.innerHTML=t==='sort'?EMSLook.rows(items.map((v,i)=>(i+1)+'　'+v)):items.map((v,i)=>'<div class=opt><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</div>').join('')
+ $('activity').append(section)
+ return
+ }
+ }else{
  document.querySelector('#layout .slidePicture')?.remove()
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)
  $('question').style.textAlign=$('sub').style.textAlign=t==='plain'?EMSLook.alignment(s):''
- $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='steps'?'跟著講師逐項討論。':t==='sort'?'在手機上點選項目上移一格。':s.sub
+ $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='sort'?'在手機上點選項目上移一格。':s.sub
+ }
  let a=$('activity');a.innerHTML='';$('results').innerHTML='';$('results').className=''
  $('reveal').hidden=t==='plain'
  document.querySelector('[data-c=clear]').hidden=t==='plain'

@@ -44,18 +44,12 @@ $('#visibleTimer').onclick=()=>{timerVisible=$('#timer').hidden;setVisibility();
 function render(){
  renderContent()
  if(s.type==='chart'&&x.show)return
- const img=EMSLook.picture(s)
- if(!img)return
- if(s.type==='cover')main.querySelector('.hero svg').replaceWith(img)
- else{
- const wrap=document.createElement('div'),words=document.createElement('div')
- wrap.className='withPicture';words.append(...main.childNodes);wrap.append(words,img);main.append(wrap)
- }
+ EMSLook.slidePicture(main,s)
 }
 function renderContent(){
 setVisibility()
 save()
-let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=list=>list.map(v=>'<div class=item>'+esc(v)+'</div>').join('')
+let t=s.type,items=s.items||[],opts=(list,cls='')=>list.map((v,i)=>'<button class="opt '+cls+(x.picks.includes(i)?' selected':'')+'" data-i="'+i+'" aria-pressed="'+x.picks.includes(i)+'"><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</button>').join(''),body='',action=(txt,id='act')=>'<button class="action hot" id="'+id+'">'+txt+'</button>',rows=EMSLook.rows
 $('#chapter').textContent=(preview||window.samplePreview)?c.previewChapter:EMSLook.chapter(slides,n)
 $('#count').hidden=true;clearVotes.hidden=student||t!=='chart'
 const sample=preview||window.samplePreview
@@ -63,12 +57,8 @@ EMSLook.apply(c.appearance||EMSLook.preferences(),sample?c.previewPage:n+1,sampl
 $('#line').style.width=(n+1)/slides.length*100+'%'
 $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
-if(t==='plain'){
- main.innerHTML='<h1>'+esc(s.title)+'</h1><p style="white-space:pre-line">'+esc(s.sub||'')+'</p>'
- for(const el of main.children)el.style.textAlign=EMSLook.alignment(s)
- main.append(EMSLook.plain(s));return
-}
-let title='<h1>'+esc(s.title)+'</h1><p>'+esc(s.sub)+'</p>'
+if(EMSLook.slideFace(main,s,x.step,x.picks,save,play))return
+let title=EMSLook.titleHTML(s)
  if(t==='chart'){
  const cfg=Poll.config(s)
  main.innerHTML=title
@@ -123,20 +113,12 @@ if(['cloud','ideas','qa'].includes(t)){
  f.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;x.posts[Date.now()]={text,likes:0};input.value='';save();refresh()}
  refresh();return
 }
-if(t==='cover'){
-main.innerHTML='<div class=hero><div><small>'+esc(s.label)+'</small><h1>'+esc(s.title).replaceAll('\n','<br>')+'</h1><p>'+esc(s.sub)+'</p><small>'+esc(s.meta)+'</small></div><svg viewBox="0 0 400 400" fill="none" stroke="#6798ba"><circle cx="200" cy="200" r="182" stroke-dasharray="1 7" stroke-width="6"/><circle cx="200" cy="200" r="145" opacity=".5"/><circle cx="200" cy="200" r="110" fill="#163e5e"/><path d="M15 200H385 M200 15V385" opacity=".32"/><path d="M28 200H100L123 173L153 240L190 90L224 292L255 174L277 200H372" stroke="#ff9446" stroke-width="9" stroke-linejoin="round"/><circle cx="372" cy="200" r="9" fill="white"/></svg></div>';return}
 if(t==='join'){
 if(student){main.innerHTML='<h1>已進入自主練習</h1><p>跟著講師翻頁。答案只存在這台裝置，請勿輸入個資。</p>';return}
 main.innerHTML='<div class=hero><div>'+title+'<p>自主作答，結果只留在手機。<br>無網路時請與鄰座共用投影畫面。</p><input id=url placeholder="貼上已部署的學員網址（含 ?student=1）"><button id=gen>產生 QR Code</button></div><center id=code></center></div>'
 $('#url').value=url
 function qr(){try{url=new URL($('#url').value).href;if(!/^https?:/.test(url))throw Error();const q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),path='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))path+='M'+j+' '+i+'h1v1h-1z';$('#code').innerHTML='<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+path+'"/></svg>'}catch{$('#code').textContent='請提供可由手機開啟的網址'}}
 $('#gen').onclick=qr;if(url)qr();return}
-if(t==='steps'||t==='task')body=rows(items.slice(0,t==='task'?items.length:x.step))+(t==='task'?action('開始／暫停計時'):'')
-if(t==='cards'){
- main.innerHTML=title
- main.append(EMSLook.flashcards(s,x.picks,save))
- return
-}
 if(t==='branch')body=x.path==null?opts(items):rows(s.paths[x.path])+action('返回決策點')
 if(t==='single'||t==='multi')body=opts(items)
 if(t==='sort')body=x.order.map((i,j)=>'<div class=item draggable=true data-j="'+j+'">'+(j+1)+'　<span>'+esc(items[i])+'</span><button data-m="-1">↑</button><button data-m="1">↓</button></div>').join('')
