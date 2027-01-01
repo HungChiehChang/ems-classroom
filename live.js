@@ -251,6 +251,88 @@ function optionsForLikes(options,key){
  options.like=({token})=>{if(online)set(loc('likes/'+key+'/'+uid+'/'+token),liked[token]?null:true).catch(error)}
 }
 
+function sortEditor(area,items,order){
+ const help=document.createElement('p'),list=document.createElement('ol'),status=document.createElement('div')
+ help.textContent='拖曳左側把手，或按右側 ↑ ↓ 調整順序。'
+ list.className='sortList'
+ status.className='sortStatus';status.setAttribute('role','status')
+ area.replaceChildren(help,list,status)
+ let drag,frame
+ function move(from,to){
+ if(from===to||to<0||to>=order.length)return
+ const row=list.children[from]
+ order.splice(to,0,order.splice(from,1)[0])
+ list.insertBefore(row,list.children[to+(to>from?1:0)]||null)
+ number()
+ status.textContent='第 '+(from+1)+' 項已移至第 '+(to+1)+' 位'
+ const submit=area.querySelector('#submit')
+ if(submit)submit.textContent=r.mine?'更新答案':'送出答案'
+ }
+ function number(){
+ Array.from(list.children).forEach((row,j)=>{
+ row.querySelector('.sortNum').textContent=j+1
+ const buttons=row.querySelectorAll('button')
+ buttons[0].disabled=j===0;buttons[1].disabled=j===order.length-1
+ })
+ }
+ function stop(commit){
+ if(!drag)return
+ cancelAnimationFrame(frame)
+ const {row,from,to,handle,id}=drag
+ drag=null
+ if(handle.hasPointerCapture(id))handle.releasePointerCapture(id)
+ row.classList.remove('moving')
+ for(const el of list.children)el.style.transform=''
+ if(commit&&list.isConnected)move(from,to)
+ }
+ function position(){
+ if(!list.isConnected)return stop(false)
+ const d=drag,delta=d.y-d.start+scrollY-d.scroll
+ const edge=Math.min(72,innerHeight*.12)
+ const speed=d.y<edge?-12:d.y>innerHeight-edge?12:0
+ d.to=d.from
+ d.boxes.forEach((box,i)=>{
+ if(i<d.from&&d.boxes[d.from].top+delta<box.top+box.height/2)d.to=Math.min(d.to,i)
+ if(i>d.from&&d.boxes[d.from].bottom+delta>box.top+box.height/2)d.to=i
+ })
+ Array.from(list.children).forEach((el,i)=>{
+ const offset=i===d.from?delta:i>=d.to&&i<d.from?d.space:i<=d.to&&i>d.from?-d.space:0
+ el.style.transform='translateY('+offset+'px)'
+ })
+ cancelAnimationFrame(frame)
+ if(speed)frame=requestAnimationFrame(()=>{if(drag!==d)return;const old=scrollY;window.scrollBy(0,speed);if(scrollY!==old)position()})
+ }
+ order.forEach(i=>{
+ const row=document.createElement('li')
+ row.innerHTML='<span class=sortGrip aria-hidden=true><svg width="16" height="24" viewBox="0 0 16 24" fill="currentColor">'+[5,12,19].map(y=>'<circle cx="5" cy="'+y+'" r="2"/><circle cx="11" cy="'+y+'" r="2"/>').join('')+'</svg><span class=sortNum></span></span><span class=sortText></span><button type=button>↑</button><button type=button>↓</button>'
+ row.querySelector('.sortText').textContent=items[i]
+ const handle=row.firstElementChild
+ handle.onpointerdown=e=>{
+ if(drag||!e.isPrimary||e.button!==0)return
+ e.preventDefault()
+ const from=order.indexOf(i),boxes=Array.from(list.children,el=>el.getBoundingClientRect())
+ handle.setPointerCapture(e.pointerId)
+ drag={row,handle,id:e.pointerId,from,to:from,boxes,start:e.clientY,y:e.clientY,scroll:scrollY,space:boxes[from].height+parseFloat(getComputedStyle(list).rowGap)}
+ row.classList.add('moving')
+ }
+ handle.onpointermove=e=>{if(drag?.id===e.pointerId){drag.y=e.clientY;position()}}
+ handle.onpointerup=e=>{if(drag?.id===e.pointerId)stop(true)}
+ handle.onpointercancel=handle.onlostpointercapture=e=>{if(drag?.id===e.pointerId)stop(false)}
+ const buttons=row.querySelectorAll('button')
+ buttons.forEach((btn,k)=>{
+ btn.setAttribute('aria-label',(k?'下移':'上移')+'「'+items[i]+'」')
+ btn.onclick=()=>{
+ if(drag)return
+ const from=order.indexOf(i)
+ move(from,from+(k?1:-1))
+ const focus=btn.disabled?buttons[1-k]:btn
+ focus.focus({preventScroll:true});row.scrollIntoView({block:'nearest'})
+ }
+ })
+ list.append(row)
+ })
+ number()
+}
 function draw(){
  let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
  $('login').hidden=!student||!!active;$('room').hidden=!$('login').hidden
@@ -307,7 +389,7 @@ function draw(){
  const pic=EMSLook.picture(s)
  if(pic)$('chapter').before(pic)
  $('question').style.textAlign=$('sub').style.textAlign=t==='plain'?EMSLook.alignment(s):''
- $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':t==='sort'?'在手機上點選項目上移一格。':s.sub
+ $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':s.sub||''
  }
  let a=$('activity');a.innerHTML='';$('results').innerHTML='';$('results').className=''
  $('reveal').hidden=t==='plain'
@@ -317,12 +399,34 @@ function draw(){
  if(isWall(s))return wallUI()
  draft=r.mine?[...r.mine]:t==='sort'?items.map((_,i)=>i):[]
  function choices(){
- a.innerHTML='<div class=stack>'+ (t==='sort'?draft:items.map((_,i)=>i)).map((i,j)=>'<button data-i='+i+' class="'+(draft.includes(i)&&t!=='sort'?'on':'')+'" '+(!active||r.show?'disabled':'')+'>'+(t==='sort'?j+1:String.fromCharCode(65+i))+'　'+esc(items[i])+(t==='sort'&&active?'　↑':'')+'</button>').join('')+'</div>'
+ if(t==='sort'&&active)sortEditor(a,items,draft)
+ else{
+ a.innerHTML='<div class=stack>'+items.map((item,i)=>'<button data-i='+i+' class="'+(draft.includes(i)?'on':'')+'" '+(!active||r.show?'disabled':'')+'>'+(t==='sort'?i+1:String.fromCharCode(65+i))+'　'+esc(item)+'</button>').join('')+'</div>'
+ if(active&&!r.show)a.querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;if(t==='multi')draft=draft.includes(i)?draft.filter(k=>k!==i):[...draft,i];else draft=[i];choices()})
+ }
  if(active&&!r.show){
- a.querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;if(t==='sort'){let j=draft.indexOf(i);if(j){draft.splice(j,1);draft.splice(j-1,0,i)}}else if(t==='multi')draft=draft.includes(i)?draft.filter(k=>k!==i):[...draft,i];else draft=[i];choices()})
- if(t==='sort')a.insertAdjacentHTML('beforeend','<p>點選項目上移一格</p>')
  a.insertAdjacentHTML('beforeend','<button class=hot id=submit>'+(r.mine?'已送出 · 更新答案':'送出答案')+'</button>')
- $('submit').onclick=()=>{if(draft.length){$('submit').textContent='送出中…';api({a:'answer',page:r.page,round:r.round,v:draft}).then(ok=>{if($('submit'))$('submit').textContent=ok?'已送出 · 更新答案':'重試送出'})}}
+ const submit=$('submit')
+ if(t==='sort'){
+ // A tap immediately after dragging may not generate a compatibility click.
+ let touch
+ submit.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true})
+ submit.addEventListener('touchcancel',()=>{touch=null})
+ submit.addEventListener('touchend',e=>{
+ const end=e.changedTouches[0],start=touch
+ touch=null
+ if(!start||!e.cancelable||start.identifier!==end.identifier||Math.hypot(end.clientX-start.clientX,end.clientY-start.clientY)>10)return
+ if(document.elementFromPoint(end.clientX,end.clientY)!==submit)return
+ e.preventDefault()
+ submit.click()
+ },{passive:false})
+ }
+ submit.onclick=async()=>{
+ if(!draft.length||a.querySelector('.moving'))return
+ submit.disabled=true;submit.textContent='送出中…'
+ const ok=await api({a:'answer',page:r.page,round:r.round,v:[...draft]})
+ submit.disabled=false;submit.textContent=ok?'已送出 · 更新答案':'重試送出'
+ }
  }
  }
  if(vote){

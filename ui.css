@@ -2,3 +2,13 @@
 @media(max-width:780px){.grid,.edit{display:block}.sticky{position:static}#deck{max-height:180px}main{margin:12px auto}header{padding:10px}button{font-size:16px}h1{font-size:1.52em}.row,nav{gap:6px}section,details{padding:12px}#commands button{font-size:15px;padding:8px}.edit{width:94%}}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}.book{padding:18px 0;border-top:1px solid #bfcde0}.book h2{font-size:1.35em}.book button{font-size:16px}.book details button{margin:4px}
 @media(max-width:680px){.filters{display:flex;flex-wrap:wrap}}
+
+.sortList{display:grid;gap:9px;padding:0;margin:12px 0;list-style:none}
+.sortList li{display:grid;grid-template-columns:48px minmax(0,1fr) 44px 44px;align-items:center;gap:5px;background:#fffffffa;color:#172b51;border:1px solid #bdcde8;border-radius:12px;padding:6px 7px 6px 0;position:relative}
+.sortGrip{display:flex;align-items:center;justify-content:space-evenly;align-self:stretch;min-height:44px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#393ba2;font-weight:700;cursor:grab;background:#edf1ff;border-radius:8px}
+.sortText{overflow-wrap:anywhere;line-height:1.4}
+.sortList li.moving{z-index:3;border-color:#393ba2;box-shadow:0 6px 18px #18295540;background:#f3f6ff}
+.sortList .moving .sortGrip{cursor:grabbing}
+.sortList button{width:44px;height:44px;font-size:22px;padding:0;touch-action:manipulation}
+.sortStatus{min-height:1.6em;font-size:14px;color:#343599;margin-bottom:8px}
+.sortList~#submit{width:100%;touch-action:manipulation;min-height:44px;scroll-margin-bottom:12vh}
