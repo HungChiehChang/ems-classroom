@@ -9,9 +9,9 @@ export async function login(anon=false){
  return auth.currentUser?.uid
 }
 export function view(course,page=0,step=0,round=0){
- let {note,answer,why,paths,...slide}=course.slides[page]
- // Private sort feedback uses the same per-message limit as classroom responses.
- if(slide.type==='sort'&&slide.sortReveal==='self')slide.maxChars=300
+ let {note,answer,why,paths,briefs,typeCache,...slide}=course.slides[page]
+ // Private answer feedback uses the same per-message limit as classroom responses.
+ if((slide.type==='sort'?slide.sortReveal:slide.choiceReveal)==='self')slide.maxChars=300
  if(slide.type==='chart'&&Poll.config(slide).other>=0){
  // A text poll is a private ideas response, with the option and optional note in one submission.
  slide={...slide,type:'ideas',poll:true,delayed:true,limit:slide.pollMode==='manual'?0:5,maxChars:220}

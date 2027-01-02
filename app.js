@@ -63,6 +63,20 @@ $('#prev').disabled=!n
 $('#next').textContent=(t==='steps'&&x.step<items.length)?'揭露 ↓':n===slides.length-1?'回目錄':'下一頁 →'
 if(EMSLook.slideFace(main,s,x.step,x.picks,save,s.untimed?null:play))return
 let title=EMSLook.titleHTML(s)
+ if(t==='team'){
+ main.innerHTML=title
+ if(!student){
+ const pick=document.createElement('select')
+ pick.setAttribute('aria-label','預覽分組情報')
+ pick.add(new Option('共同畫面',''))
+ for(const g of 'ABCDEF')if(s.briefs?.[g])pick.add(new Option(g+' 組',g))
+ pick.add(new Option('全部組別','all'))
+ const target=document.createElement('div')
+ pick.onchange=()=>{target.replaceChildren();if(pick.value)EMSLook.teamPanels(target,pick.value==='all'?s.briefs:{[pick.value]:s.briefs[pick.value]})}
+ main.append(pick,target)
+ }
+ return
+ }
  if(t==='chart'){
  const cfg=Poll.config(s)
  main.innerHTML=title
@@ -132,6 +146,7 @@ body+=x.show?'<div class=feedback>'+(correct?'答對了':'再核對一下')+'　
 }
 if(t==='media')body='<div class=row>'+action('▶ 朗讀交班')+action('停止','stop')+'<label>選取音訊或影片<input hidden type=file accept="audio/*,video/*"></label></div><div id=player></div><details><summary>顯示逐字稿</summary>'+esc(s.script)+'</details>'
 main.innerHTML=title+'<section>'+body+'</section>'
+if(x.show&&['single','multi'].includes(t))main.querySelectorAll('[data-i]').forEach((el,i)=>EMSLook.markChoice(el,s.answer,x.picks,i))
 main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;x.show=false;if(t==='branch')x.path=i;else if(t==='multi')x.picks=x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i];else x.picks=[i];render()})
 function move(i,j){if(j<0||j>=items.length)return;x.order.splice(j,0,x.order.splice(i,1)[0]);x.show=false;render()}
 main.querySelectorAll('[data-j]').forEach((b,j)=>{b.ondragstart=e=>{drag=j;e.dataTransfer.setData('text/plain',j)};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();move(drag,j)};b.querySelectorAll('button').forEach(v=>v.onclick=()=>move(j,j+Number(v.dataset.m)))})

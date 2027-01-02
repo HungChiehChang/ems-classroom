@@ -251,14 +251,77 @@ function optionsForLikes(options,key){
  options.like=({token})=>{if(online)set(loc('likes/'+key+'/'+uid+'/'+token),liked[token]?null:true).catch(error)}
 }
 
-function selfSort(slide){
- return slide.type==='sort'&&slide.sortReveal==='self'
+// Private board records are visible only to the assigned team. Use a negative
+// page to separate instructor-only fragments from ordinary board posts.
+function normalPosts(b){
+ return Object.values(b||{}).filter(m=>m.page>0).reverse().slice(0,60)
+}
+function teamMode(v){
+ if(v.briefMode==='closed'||(v.until&&v.until<=(Date.now()+offset)/1000))return 'closed'
+ return v.briefMode==='all'?'all':'team'
+}
+function syncBriefs(d){
+ const v=d.view,slide=d.course.slides[localPage(v)],patch={}
+ const open=slide.type==='team'&&teamMode(v)==='team'&&d.groups!==1
+ for(const g of 'ABCDEF'){
+ const current=d.boards?.[g]||{},info=open&&slide.briefs?.[g]
+ const key='brief_'+v.page+'_'+v.round+'_'
+ if(info&&current[key+'0']?.page===-1)continue
+ for(const [id,post] of Object.entries(current))if(id.startsWith('brief_')&&post.page===-1)patch['boards/'+g+'/'+id]=null
+ if(info){
+ const chunks=JSON.stringify({text:info.text||'',picture:info.picture||''}).match(/[\s\S]{1,140}/gu)
+ chunks.forEach((text,i)=>patch['boards/'+g+'/'+key+i]={page:-1,by:'講師',text})
+ }
+ }
+ if(Object.keys(patch).length)update(loc(),patch).catch(error)
+}
+function showTeam(){
+ const mode=teamMode(state),area=$('activity'),slide=r.slide
+ const key='brief_'+r.page+'_'+r.round+'_'
+ const marker=[r.page,r.round,mode,student&&!!board[key+'0']].join('/')
+ if(area.dataset.brief===marker&&area.childNodes.length)return
+ area.dataset.brief=marker
+ area.replaceChildren()
+ if(student||screenMode)document.querySelectorAll('dialog.zoomPicture[open]').forEach(d=>d.close())
+ const info=document.createElement('p');area.append(info)
+ if(host){
+ info.textContent=mode==='all'?'已全班公開':mode==='closed'?'情報已關閉':root.groups===1?'不分組模式僅顯示共同內容，可選擇全班公開。':'各組僅能查看自己的情報'
+ const controls=document.createElement('nav');area.append(controls)
+ for(const [value,label] of [['team','分組顯示'],['closed','關閉情報'],['all','全班公開']]){
+ const b=document.createElement('button')
+ b.textContent=label;b.disabled=value===mode||(value==='team'&&root.groups===1)
+ b.onclick=()=>{
+ if(!online||state.page!==r.page)return
+ if(value==='all'&&!confirm('將各組文字與圖片公開給全班及投影畫面？'))return
+ const patch={briefMode:value,publicBriefs:value==='all'?slide.briefs||null:null}
+ if(value!=='closed'&&state.until&&state.until<=(Date.now()+offset)/1000){patch.until=0;patch.left=slide.seconds}
+ update(loc('view'),patch).catch(error)
+ }
+ controls.append(b)
+ }
+ EMSLook.teamPanels(area,slide.briefs)
+ }else if(mode==='all'){
+ info.textContent='全班公開'
+ EMSLook.teamPanels(area,state.publicBriefs)
+ }else if(mode==='closed')info.textContent='情報已關閉'
+ else if(screenMode)info.remove()
+ else if(auto===1)info.textContent='本教室不分組。'
+ else{
+ let raw=''
+ for(let i=0;board[key+i]?.page===-1;i++)raw+=board[key+i].text
+ if(!raw){info.textContent='本組目前沒有情報。';return}
+ try{EMSLook.teamPanels(area,{[user.team]:JSON.parse(raw)});info.remove()}
+ catch{info.textContent='正在載入本組情報…'}
+ }
+}
+function selfReveal(slide){
+ return slide.type==='sort'?slide.sortReveal==='self':['single','multi'].includes(slide.type)&&slide.choiceReveal==='self'
 }
 // Only the instructor writes these private response slots, after a valid submission.
 // They are separate from the class view, public summary and graded answers.
-function sendSortFeedback(d){
+function sendFeedback(d){
  const {page,round,show}=d.view,slide=d.course.slides[page-offsetOf(d.view)]
- if(show||!selfSort(slide)||!slide.answer?.length)return
+ if(show||!selfReveal(slide)||!slide.answer?.length)return
  const key='sort'+page,patch={}
  const chunks=JSON.stringify({answer:slide.answer,why:slide.why||''}).match(/[\s\S]{1,140}/gu)
  for(const [studentId,reply] of Object.entries(d.answers?.['p'+page]||{})){
@@ -269,10 +332,10 @@ function sendSortFeedback(d){
  }
  if(Object.keys(patch).length)update(loc(),patch).catch(error)
 }
-function reviewSort(area,slide,submitted){
+function reviewAnswer(area,slide,submitted){
  const panel=document.createElement('div'),button=document.createElement('button'),message=document.createElement('p')
  button.type='button';button.textContent='查看答案'
- message.setAttribute('role','status');message.textContent='已送出，可自行查看正確順序。'
+ message.setAttribute('role','status');message.textContent='已送出，可自行查看答案與解析。'
  panel.className='sortReviewAction';panel.append(message,button);area.append(panel)
  const {page,round}=r
  button.onclick=()=>{
@@ -285,6 +348,21 @@ function reviewSort(area,slide,submitted){
  const {answer,why}=JSON.parse(parts.map(part=>part.text).join(''))
  if(!valid(slide,{values:answer}))return
  done=true;stop();clearTimeout(timeout)
+ if(slide.type!=='sort'){
+ const result=document.createElement('section')
+ result.className='sortReview'
+ const heading=document.createElement('h2')
+ heading.textContent=submitted.length===answer.length&&answer.every(i=>submitted.includes(i))?'答對了':'回答有誤'
+ result.append(heading)
+ slide.items.forEach((text,i)=>{
+ const row=document.createElement('div')
+ row.textContent=String.fromCharCode(65+i)+'　'+text
+ EMSLook.markChoice(row,answer,submitted,i)
+ result.append(row)
+ })
+ if(why){const p=document.createElement('p');p.textContent='解析　'+why;result.append(p)}
+ area.replaceChildren(result);result.scrollIntoView({block:'start'});return
+ }
  const correct=answer.every((value,i)=>value===submitted[i])
  const review=document.createElement('section')
  review.className='sortReview'
@@ -499,6 +577,7 @@ function draw(){
  if($('board').dataset.old!==html){$('board').innerHTML=html;$('board').dataset.old=html}
  }
  const poll=isPoll(s)
+ if(t!=='team'&&$('activity')?.dataset.brief){delete $('activity').dataset.brief;document.querySelectorAll('dialog.zoomPicture[open]').forEach(d=>d.close())}
  if(host&&$('commands').classList.contains('pollDock')!==poll){
  $('commands').classList.toggle('pollDock',poll)
  if(poll)$('layout').after($('commands'));else $('layout').before($('commands'))
@@ -507,8 +586,8 @@ function draw(){
  if(!poll){publish.hidden=true;$('layout').classList.remove('pollResults')}
  if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
- let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,selfSort(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
- if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
+ let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,selfReveal(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ if(tag===last){if(t==='team')showTeam();else if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,localPage(r)+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
@@ -539,8 +618,9 @@ function draw(){
  $('question').textContent=s.title;$('sub').textContent=t==='chart'?'請在手機上選出一項並送出。':s.sub||''
  }
  let a=$('activity');a.innerHTML='';$('results').innerHTML='';$('results').className=''
- $('reveal').hidden=t==='plain'
- document.querySelector('[data-c=clear]').hidden=t==='plain'
+ $('reveal').hidden=t==='plain'||t==='team'
+ document.querySelector('[data-c=clear]').hidden=t==='plain'||t==='team'
+ if(t==='team')return showTeam()
  if(t==='plain'){a.append(EMSLook.plain(s));return}
  if(poll)return pollUI(true)
  if(isWall(s))return wallUI()
@@ -548,21 +628,29 @@ function draw(){
  function choices(){
  if(t==='sort'&&active){
  sortEditor(a,items,draft)
- if(!r.mine)a.firstChild.append(selfSort(s)?'送出後可自行查看答案。':'答案由講師統一公布。')
+ if(!r.mine)a.firstChild.append(selfReveal(s)?'送出後可自行查看答案。':'答案由講師統一公布。')
  }
  else{
  a.innerHTML='<div class=stack>'+items.map((item,i)=>'<button data-i='+i+' class="'+(draft.includes(i)?'on':'')+'" '+(!active||r.show?'disabled':'')+'>'+(t==='sort'?i+1:String.fromCharCode(65+i))+'　'+esc(item)+'</button>').join('')+'</div>'
+ if(active&&['single','multi'].includes(t)){
+ const hint=document.createElement('small')
+ hint.textContent=(t==='multi'?'複選':'單選')+' · '+(selfReveal(s)?'送出後可自行查看答案':'講師統一公布')
+ a.prepend(hint)
+ a.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('on'))))
+ }
  if(active&&!r.show)a.querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;if(t==='multi')draft=draft.includes(i)?draft.filter(k=>k!==i):[...draft,i];else draft=[i];choices()})
  }
  if(active&&!r.show){
  a.insertAdjacentHTML('beforeend','<button class=hot id=submit>'+(r.mine?'已送出 · 更新答案':'送出答案')+'</button>')
  const submit=$('submit')
- if(t==='sort'){
- if(selfSort(s)&&valid(s,{values:r.mine})&&myRound===r.round)reviewSort(a,s,[...r.mine])
- else if(r.mine&&!selfSort(s)){
+ if(['sort','single','multi'].includes(t)&&JSON.stringify(draft)===JSON.stringify(r.mine)){
+ if(selfReveal(s)&&valid(s,{values:r.mine})&&myRound===r.round)reviewAnswer(a,s,[...r.mine])
+ else if(r.mine&&!selfReveal(s)){
  const waiting=document.createElement('p')
  waiting.textContent='已送出，等候講師統一公布。';waiting.className='sortReviewAction';a.append(waiting)
  }
+ }
+ if(t==='sort'){
  // A tap immediately after dragging may not generate a compatibility click.
  let touch
  submit.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true})
@@ -580,7 +668,7 @@ function draw(){
  if(!draft.length||a.querySelector('.moving'))return
  submit.disabled=true;submit.textContent='送出中…'
  const ok=await api({a:'answer',page:r.page,round:r.round,v:[...draft]})
- if(ok&&selfSort(s)&&submit.isConnected&&!a.querySelector('.sortReviewAction')&&JSON.stringify(draft)===JSON.stringify(r.mine)&&myRound===r.round)reviewSort(a,s,[...r.mine])
+ if(ok&&selfReveal(s)&&submit.isConnected&&!a.querySelector('.sortReviewAction')&&JSON.stringify(draft)===JSON.stringify(r.mine)&&myRound===r.round)reviewAnswer(a,s,[...r.mine])
  submit.disabled=false;submit.textContent=ok?'已送出 · 更新答案':'重試送出'
  }
  }
@@ -592,6 +680,14 @@ function draw(){
  if(s.answer)results+='<section>參考答案　'+s.answer.map(i=>t==='sort'?esc(items[i]):String.fromCharCode(65+i)).join(t==='sort'?' → ':'、')+'<br>'+esc(s.why)+'</section>'
  if(t==='branch')results+=s.paths.map((path,i)=>'<p>'+String.fromCharCode(65+i)+'　'+path.map(esc).join(' · ')+'</p>').join('')
  $('results').innerHTML=results
+ if(s.answer&&['single','multi'].includes(t)){
+ $('results').querySelectorAll(':scope > div').forEach((el,i)=>EMSLook.markChoice(el,s.answer,student?r.mine:null,i))
+ if(student&&r.mine){
+ const status=document.createElement('strong')
+ status.textContent=correct(s,{values:r.mine})?'答對了':'回答有誤'
+ $('results').prepend(status)
+ }
+ }
  }
  }else if(t==='join')a.innerHTML=active?'已報到，請等候講師。':qr(r.base)+'<br>教室代碼 '+id
  else if(t==='media'){
@@ -739,8 +835,8 @@ function syncReading(){
 function paint(){
  if(!state)return
  const v=state,z=host?calculate(root):summary
- r={...v,slide:host?spec.slides[localPage(v)]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:Object.values(board).reverse().slice(0,60),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
- if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,Object.values(root.boards?.[g]||{}).reverse().slice(0,60)]))})
+ r={...v,slide:host?spec.slides[localPage(v)]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:normalPosts(board),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
+ if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,normalPosts(root.boards?.[g])]))})
  if(host&&isPoll(v.slide))r.submitted=pollData(root).total
  draw()
  syncReading()
@@ -763,7 +859,7 @@ async function control(cmd,to){
  }
  if(cmd==='visibility')next.timer=v.timer===false
  if(s.untimed&&['play','reset'].includes(cmd))return
- if(cmd==='play'){if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
+ if(cmd==='play'){if(s.type==='team'&&v.briefMode==='closed'&&!v.left)next.briefMode='team';if(v.until>now){next.left=v.until-now;next.until=0}else next.until=now+(v.until?s.seconds:v.left)}
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
  if(!confirm(isPoll(s)?'清空本頁所有手機票、手動票和其他回覆？':'清除本頁所有答案？'))return
@@ -771,7 +867,7 @@ async function control(cmd,to){
  if(resetView.slide.poll)resetView.slide.limit=pollConfig(resetView).mode==='manual'?0:5
  await update(loc(),{view:resetView,['manual/p'+j]:null,['answers/p'+j]:null,['responses/p'+j]:null,['responses/sort'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
- if(s.type==='plain'&&cmd==='reveal')return
+ if(['plain','team'].includes(s.type)&&cmd==='reveal')return
  if(cmd==='reveal'&&isPoll(s)){
  next.show=!v.show;next.showTexts=false;next.published=false
  if(!v.show&&currentManual?.dirty){
@@ -875,7 +971,8 @@ async function start(){
  if(canonical(z[k])!==canonical(d.summary?.[k]))stats[k]=z[k]??null
  }
  if(Object.keys(stats).length)update(loc('summary'),stats).catch(error)
- if(!state.closing)sendSortFeedback(d)
+ if(!state.closing)syncBriefs(d)
+ if(!state.closing)sendFeedback(d)
  if(!state.closing)paint()
  else if(!r){$('room').hidden=false;$('commands').hidden=false;$('controls').hidden=false;$('net').textContent='前次收卷未完成，按重新開放後再收卷。';$('reveal').textContent='重新開放'}
  })
@@ -910,7 +1007,12 @@ async function start(){
  paint()
  })
  }
- setInterval(()=>{if(state&&!state.slide.untimed&&state.until){let n=Math.ceil(Math.max(0,state.until-(Date.now()+offset)/1000));$('timer').textContent=[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':')}},250)
+ setInterval(()=>{
+ if(state?.slide.type==='team'&&state.until&&teamMode(state)==='closed'&&state.briefMode!=='closed'){
+ if(host&&online)update(loc('view'),{briefMode:'closed',until:0,left:0,publicBriefs:null}).catch(error)
+ if(!student||user)showTeam()
+ }
+ if(state&&!state.slide.untimed&&state.until){let n=Math.ceil(Math.max(0,state.until-(Date.now()+offset)/1000));$('timer').textContent=[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':')}},250)
 }
 start().catch(error)
 

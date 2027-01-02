@@ -1,4 +1,4 @@
-const types={plain:'一般投影片（圖文）',cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
+const types={plain:'一般投影片（圖文）',team:'分組投影片',cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
 export function validate(c){
  if(!c?.name||!Array.isArray(c.slides)||!c.slides.length||c.slides.length>200)throw Error('請確認課程名稱及頁數（1 到 200）')
  c.slides.forEach((s,i)=>{
@@ -14,7 +14,7 @@ export function validate(c){
  }
  if(s.type==='cards'){
  if(!Array.isArray(a)||!l||a.some((v,j)=>!v.trim()&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.frontPictures?.['c'+j]||'')))fail('每張卡片正面須有文字或圖片')
- }else if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
+ }else if(!['cover','join','media','team'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
  if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
  if(['single','multi','sort'].includes(s.type)){
  let v=s.answer

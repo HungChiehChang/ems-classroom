@@ -312,7 +312,31 @@ function fold(row){
  try{open=sessionStorage.getItem(key)!=='closed'}catch{}
  show(open)
 }
-window.EMSLook={slideFace,slidePicture,titleHTML,rows,flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
+function teamPanels(target,groups){
+ const grid=document.createElement('div');grid.className='teamBriefs'
+ for(const team of 'ABCDEF'){
+ const data=groups?.[team]
+ if(!data||(!data.text&&!data.picture))continue
+ const box=document.createElement('div'),label=document.createElement('b')
+ label.textContent=team+' 組';box.append(label)
+ const image=picture(data)
+ if(image)box.append(image)
+ if(data.text){const text=document.createElement('p');text.textContent=data.text;box.append(text)}
+ grid.append(box)
+ }
+ target.append(grid)
+ return grid.childElementCount
+}
+function markChoice(el,answer,selected,i){
+ const right=answer.includes(i),picked=selected?.includes(i)
+ const state=right?(selected&&!picked?'miss':'right'):picked?'wrong':''
+ if(!state)return
+ el.classList.add('choiceMark',state)
+ const badge=document.createElement('span')
+ badge.textContent={right:'✓ 正確',miss:'! 漏選',wrong:'✕ 錯選'}[state]
+ el.append(badge)
+}
+window.EMSLook={teamPanels,markChoice,slideFace,slidePicture,titleHTML,rows,flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 

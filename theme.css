@@ -235,3 +235,17 @@ article main:has(.flipGrid) p{margin:.2em 0 .55em}
 .flipGrid button.selected{background:#dce6ff;border-color:#393ba2}
 .flipGrid .cardFront{height:auto;max-height:var(--card-height,18vh);margin:0 auto}
 .flipGrid .front:has(img){display:grid;gap:.14em}
+.teamBriefs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:.7em;margin:.65em 0}
+.teamBriefs>div{padding:.7em;border:1px solid #b9c9e1;border-radius:.65em;background:#f5f8ff;color:#17315a;min-width:0;overflow-wrap:anywhere}
+.teamBriefs p{white-space:pre-line;margin:.4em 0}
+#layout .teamBriefs .slidePicture,.teamBriefs .slidePicture{float:none;width:100%;margin:.4em auto;max-height:25vh}
+article .teamBriefs{font-size:1.55cqw}
+article select[aria-label="預覽分組情報"]{font:inherit;color:#24346e;padding:.35em}
+.choiceMark{padding:.45em .6em;margin:.28em 0;border-radius:.45em;overflow-wrap:anywhere}
+.choiceMark>span:last-child{display:inline-block;font-size:.87em;font-weight:700;margin-left:.6em}
+.choiceMark.right,article .opt.choiceMark.right{background:#e2f8e9;color:#126238;border:1px solid #299055}
+.choiceMark.wrong,article .opt.choiceMark.wrong{background:#ffebeb;color:#a1222b;border:1px solid #d74a50}
+.choiceMark.miss,article .opt.choiceMark.miss{background:#fff0db;color:#984500;border:1px solid #e88821}
+article .opt.choiceMark{outline:none}
+body:not(:has(article)) #activity .stack button[aria-pressed=true]{background:#e0e7ff;color:#21266a;outline:2px solid #343599}
+#activity .stack button[aria-pressed=true]::before{content:"✓　"}

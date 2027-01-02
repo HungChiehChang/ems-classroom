@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={plain:'一般投影片（圖文）',cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
+const $=id=>document.getElementById(id),key=new URLSearchParams(location.search).get("room"),types={plain:'一般投影片（圖文）',team:'分組投影片',cover:'封面',steps:'逐項揭露',join:'學員入口',media:'影音',single:'單選題',multi:'複選題',cards:'翻牌',sort:'排序',branch:'分支情境',task:'限時任務',chart:'投票統計',cloud:'文字雲',ideas:'便利貼牆',qa:'即時問答牆'}
 let course,base,n=0,timer,lib,record,saveTimer,saving=false,dirty=false,local=false
 const book=window.pack?null:new URLSearchParams(location.search).get('book')
 if(window.pack)$('lib').hidden=true
@@ -41,7 +41,7 @@ function validate(c,preview=false){
  }
  if(s.type==='cards'){
  if(!Array.isArray(a)||!l||a.some((v,j)=>!v.trim()&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.frontPictures?.['c'+j]||'')))fail('每張卡片正面須有文字或圖片')
- }else if(!['cover','join','media'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
+ }else if(!['cover','join','media','team'].includes(s.type)&&(!Array.isArray(a)||!l||a.some(v=>!v.trim())))fail('每列須有內容')
  if(s.type==='cards'&&s.backs.length!==l||s.type==='branch'&&(s.paths.length!==l||s.paths.some(p=>!Array.isArray(p))))fail('每個選項須對應一列內容')
  if(['single','multi','sort'].includes(s.type)){
  let v=s.answer
@@ -67,7 +67,7 @@ const itemTypes=['steps','single','multi','cards','sort','branch','task','chart'
 const graded=['single','multi','sort']
 const specifics={
  plain:['blocks','columns','textAlign'],cover:['label','meta'],media:['script'],
- sort:['sortReveal'],cards:['backs','frontPictures'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
+ team:['briefs'],single:['choiceReveal'],multi:['choiceReveal'],sort:['sortReveal'],cards:['backs','frontPictures'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
 function changeType(s,type){
@@ -371,17 +371,57 @@ function paint(){
  help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課如需輸入票數，請選手動輸入或點選手動補票。'
  panel.append(help);$('form').append(panel)
  }
+ if(s.type==='team'){
+ s.briefs??={}
+ const panel=document.createElement('section')
+ panel.innerHTML='<b>各組情報</b><p>上方標題、引導文字及本頁圖片全班共用。下方情報僅傳給所屬組別。倒數結束時自動關閉，選「不計時」可由講師手動關閉。</p>'
+ for(const team of 'ABCDEF'){
+ const box=document.createElement('details'),data=s.briefs[team]||{}
+ box.className='pageArt'
+ box.innerHTML='<summary>'+team+' 組</summary><label>'+team+' 組文字<textarea rows=3></textarea></label><input hidden type=file accept="image/jpeg,image/png,image/webp"><nav><button type=button>上傳圖片</button><button type=button>移除圖片</button></nav><small role=status></small>'
+ const field=box.querySelector('textarea'),file=box.querySelector('input'),msg=box.querySelector('small'),[add,remove]=box.querySelectorAll('button')
+ field.value=data.text||''
+ function refresh(){
+ box.querySelector('summary').textContent=team+' 組'+(data.text?'　文字':'')+(data.picture?'　圖片':'')
+ box.querySelector('img')?.remove()
+ const image=EMSLook.picture(data)
+ if(image)file.before(image)
+ remove.hidden=!image;add.textContent=image?'更換圖片':'上傳圖片'
+ }
+ function commit(){
+ if(data.text||data.picture)s.briefs[team]=data
+ else delete s.briefs[team]
+ refresh();update()
+ }
+ field.oninput=()=>{data.text=field.value;commit()}
+ remove.onclick=()=>{delete data.picture;commit()}
+ add.onclick=()=>file.click()
+ file.onchange=async()=>{
+ if(!file.files.length)return
+ add.disabled=true;msg.textContent='處理中…'
+ try{
+ const src=await EMSLook.resize(file.files[0],90000)
+ if(!box.isConnected)return
+ if(JSON.stringify({...course,appearance:course.appearance||EMSLook.preferences()}).length-(data.picture?.length||0)+src.length>698500)throw Error('教材空間不足，請縮小圖片。')
+ data.picture=src;commit();msg.textContent=''
+ }catch(e){msg.textContent=e.message}finally{file.value='';add.disabled=false}
+ }
+ refresh();panel.append(box)
+ }
+ $('form').append(panel)
+ }
  if(s.type==='cards')cardEditor(s)
  else if(s.items)field('items','內容或選項，每行一項',4)
- if(s.type==='sort'){
+ if(graded.includes(s.type)){
+ const key=s.type==='sort'?'sortReveal':'choiceReveal'
  const panel=document.createElement('section')
- panel.innerHTML='<label>排序答案公布方式<select><option value="class">講師統一公布</option><option value="self">學生送出後自行揭露</option></select></label><small></small>'
+ panel.innerHTML='<label>'+types[s.type].replace('排序題','排序')+'答案公布方式<select><option value="class">講師統一公布</option><option value="self">學生送出後自行揭露</option></select></label><small></small>'
  const select=panel.querySelector('select')
- select.value=s.sortReveal==='self'?'self':'class'
+ select.value=s[key]==='self'?'self':'class'
  function explain(){
- panel.querySelector('small').textContent=select.value==='self'?'學生送出後可按「查看答案」，只在本人手機顯示正確順序與解析。全班統計由講師公布。':'學生送出後可修改排序，講師收卷時全班同步看到答案與統計。'
+ panel.querySelector('small').textContent=select.value==='self'?'學生送出後可按「查看答案」，只在本人手機顯示正誤與解析。全班統計由講師公布。':'學生送出後可修改排序，講師收卷時全班同步看到答案與統計。'
  }
- select.onchange=()=>{s.sortReveal=select.value;explain();update()}
+ select.onchange=()=>{s[key]=select.value;explain();update()}
  explain();$('form').append(panel)
  }
  if(s.answer){field('answer','答案編號，從 1 開始，以逗號分隔');field('why','解析',3)}
@@ -397,6 +437,7 @@ function insert(s){course.slides.splice(++n,0,clone(s));paint()}
 $('copy').onclick=()=>insert(course.slides[n])
 $('add').onclick=()=>{
  const type=$('type').value
+ if(type==='team')return insert({type,chapter:course.slides[n].chapter||'',seconds:60,title:'分組任務',sub:'請查看所屬組別的情報。',briefs:{},note:''})
  if(type==='plain')return insert({type,chapter:course.slides[n].chapter||'',seconds:60,title:'新投影片',sub:'',note:'',columns:0,blocks:[{heading:'',text:''},{heading:'',text:''}]})
  if(['cloud','ideas','qa'].includes(type))return insert({type,chapter:course.slides[n].chapter||'',seconds:120,title:{cloud:'想到院前救護，你會想到哪些關鍵字？',ideas:'哪一次交班讓你印象深刻？',qa:'你還想問什麼？'}[type],sub:type==='cloud'?'每次送出一個關鍵字。':'請勿輸入可辨識病人的資訊。',note:'',limit:type==='cloud'?3:1,maxChars:type==='cloud'?20:150,named:false,delayed:false})
  insert({...base.slides.find(s=>s.type===$('type').value),chapter:course.slides[n].chapter||'',title:'新投影片',note:''})}
