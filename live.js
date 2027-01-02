@@ -83,6 +83,7 @@ function pollUI(reset){
  $('sub').textContent=canSee?(cfg.multi?'複選統計 · 百分比按總票數計算':'投票統計'):closed?'投票已結束':!enabled?'請舉手投票。':voting||!student?(cfg.multi?'複選':'單選')+(cfg.mode==='mixed'?' · 請勿重複舉手':''):''
  if(cfg.slider&&!closed&&(!student||voting))$('sub').textContent=v.slide.sub||'拖曳選擇後送出'
  if(screenMode)$('sub').textContent=v.slide.sub||''
+ EMSLook.linkText($('sub'))
  $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'統計（僅講師）':'統計／公開'
  function showOptions(panelForOptions){
  if(cfg.slider)return Poll.slider(panelForOptions,cfg)
@@ -124,6 +125,7 @@ function pollUI(reset){
  }
  }else if(voting){
  let choices=[...(prior?.choices||mine||[])]
+ if(cfg.slider&&!choices.length)choices=[0]
  if(cfg.slider)Poll.slider(panel,cfg,i=>{choices=i<0?[]:[i];sync()},choices[0])
  const buttons=cfg.slider?[]:cfg.items.map((label,i)=>toggle(panel,String.fromCharCode(65+i)+'　'+label,()=>{
  choices=cfg.multi?(choices.includes(i)?choices.filter(k=>k!==i):[...choices,i]):[i];sync()
@@ -365,7 +367,7 @@ function reviewAnswer(area,slide,submitted){
  result.append(row)
  })
  if(why){const p=document.createElement('p');p.textContent='解析　'+why;result.append(p)}
- area.replaceChildren(result);result.scrollIntoView({block:'start'});return
+ EMSLook.linkText(result);area.replaceChildren(result);result.scrollIntoView({block:'start'});return
  }
  const correct=answer.every((value,i)=>value===submitted[i])
  const review=document.createElement('section')
@@ -380,7 +382,7 @@ function reviewAnswer(area,slide,submitted){
  if(!correct)list('你的排序',submitted)
  list('正確順序',answer)
  if(why){const p=document.createElement('p');p.textContent='解析　'+why;review.append(p)}
- area.replaceChildren(review)
+ EMSLook.linkText(review);area.replaceChildren(review)
  review.tabIndex=-1;review.focus();review.scrollIntoView({block:'start'})
  },()=>{message.textContent='目前無法取得答案。';button.disabled=false;done=true;clearTimeout(timeout)})
  const timeout=setTimeout(()=>{
@@ -818,7 +820,7 @@ function syncReading(){
  if(changed){
  document.querySelectorAll('dialog.zoomPicture[open]').forEach(d=>d.close())
  window.speechSynthesis?.cancel()
- if(browsing)renderReading(pages[reading])
+ if(browsing){renderReading(pages[reading]);EMSLook.linkText($('readerContent'))}
  else box.replaceChildren()
  if(!allowed&&lastReading!==null)window.scrollTo(0,0)
  lastReading=reading
@@ -847,7 +849,13 @@ function paint(){
  r={...v,slide:host?spec.slides[localPage(v)]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:normalPosts(board),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
  if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,normalPosts(root.boards?.[g])]))})
  if(host&&isPoll(v.slide))r.submitted=pollData(root).total
+ const before=last
  draw()
+ if(last!==before){
+ if(isWall(r.slide)||isPoll(r.slide)){
+ EMSLook.linkText($('question'));EMSLook.linkText($('sub'))
+ }else EMSLook.linkText($('layout').firstElementChild)
+ }
  syncReading()
  $('ranks').textContent=v.show&&v.scores?.length?'累計平均答對題數　'+v.scores.map(([g,n])=>g+' 組 '+n).join('　·　'):''
 }

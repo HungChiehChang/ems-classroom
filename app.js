@@ -47,6 +47,7 @@ function setVisibility(){
 $('#visibleTimer').onclick=()=>{timerVisible=$('#timer').hidden;setVisibility();save()}
 function render(){
  renderContent()
+ EMSLook.linkText(main)
  if(s.type==='chart'&&x.show)return
  EMSLook.slidePicture(main,s)
 }
@@ -82,7 +83,8 @@ let title=EMSLook.titleHTML(s)
  main.innerHTML=title
  const panel=document.createElement('div');panel.className='pollPanel';main.append(panel)
  if(cfg.slider){
- const submit=document.createElement('button');submit.textContent='送出投票';submit.disabled=x.picks.length!==1
+ if(!x.picks.length)x.picks=[0]
+ const submit=document.createElement('button');submit.textContent='送出投票'
  Poll.slider(panel,cfg,i=>{x.picks=i<0?[]:[i];submit.disabled=i<0},x.picks[0])
  submit.onclick=()=>{x.votes=cfg.items.map((_,i)=>(x.votes?.[i]||0)+(i===x.picks[0]?1:0));x.picks=[];x.show=true;save();render()}
  if(x.show){panel.replaceChildren();Poll.distribution(panel,cfg,x.votes)}else panel.append(submit)

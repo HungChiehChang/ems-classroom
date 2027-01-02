@@ -330,7 +330,7 @@ function teamPanels(target,groups){
  label.textContent=team+' 組';box.append(label)
  const image=picture(data)
  if(image)box.append(image)
- if(data.text){const text=document.createElement('p');text.textContent=data.text;box.append(text)}
+ if(data.text){const text=document.createElement('p');text.textContent=data.text;linkText(text);box.append(text)}
  grid.append(box)
  }
  target.append(grid)
@@ -354,7 +354,35 @@ function choiceLayout(container,s){
  container.classList.add('choiceGrid')
  container.style.setProperty('--choice-cols',cols)
 }
-window.EMSLook={choiceLayout,teamPanels,markChoice,slideFace,slidePicture,titleHTML,rows,flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
+// Only decorate slide text. Saved content stays plain text.
+function linkText(root){
+ if(!root)return
+ const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+ const nodes=[]
+ while(walk.nextNode()){
+ const node=walk.currentNode
+ if(/https?:\/\/|www\./i.test(node.data)&&!node.parentElement.closest('a,button,input,textarea,select,script,style,svg,[contenteditable]'))nodes.push(node)
+ }
+ for(const node of nodes){
+ const text=node.data,parts=document.createDocumentFragment()
+ let end=0
+ for(const match of text.matchAll(/(?:https?:\/\/|www\.)[^\s<>"‘’“”「」『』，。！？；：、（）【】《》…]+/gi)){
+ if(match.index&&/[\w@]/.test(text[match.index-1]))continue
+ let label=match[0].replace(/[.,!?;:'\]]+$/g,'')
+ while(label.endsWith(')')&&label.split(')').length>label.split('(').length)label=label.slice(0,-1)
+ let url
+ try{url=new URL(/^www\./i.test(label)?'https://'+label:label)}catch{continue}
+ if(!['https:','http:'].includes(url.protocol)||!url.hostname||url.username||url.password)continue
+ const link=document.createElement('a')
+ link.className='slideLink';link.href=url.href;link.textContent=label
+ link.target='_blank';link.rel='noopener noreferrer'
+ parts.append(text.slice(end,match.index),link)
+ end=match.index+label.length
+ }
+ if(end){parts.append(text.slice(end));node.replaceWith(parts)}
+ }
+}
+window.EMSLook={linkText,choiceLayout,teamPanels,markChoice,slideFace,slidePicture,titleHTML,rows,flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 
@@ -424,13 +452,12 @@ function slider(panel,cfg,change,prior){
  range.value=prior??0;draw()
  range.oninput=()=>{draw();change(+range.value)}
  box.append(value,unit,range,edges)
- if(change){
- const confirm=document.createElement('button')
- confirm.textContent='選用第一個值';confirm.hidden=prior!=null;range.addEventListener('input',()=>confirm.hidden=true);value.addEventListener('input',()=>confirm.hidden=true);confirm.onclick=()=>{confirm.hidden=true;draw();change(+range.value)}
- box.append(confirm)
- }else if(!numeric){
+ if(!change){
+ if(numeric)box.replaceChildren(range,edges)
+ else{
  const labels=document.createElement('p');labels.textContent=list.join('　／　');box.replaceChildren(labels)
- }else box.replaceChildren(range,edges)
+ }
+ }
  panel.append(box)
 }
 function distribution(el,cfg,nums){

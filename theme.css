@@ -258,3 +258,6 @@ article .choiceGrid,.projector #results.choiceGrid{display:grid;grid-template-co
 .choiceGrid>.choiceMark{margin:0}
 .choiceGrid>.choiceMark>span:last-child{flex-shrink:0}
 .choiceGrid>section{grid-column:1/-1}
+
+a.slideLink{color:#164ea9;text-decoration:underline;text-underline-offset:.12em;overflow-wrap:anywhere;word-break:break-word;cursor:pointer}
+a.slideLink:focus-visible{outline:2px solid currentColor;outline-offset:2px}
