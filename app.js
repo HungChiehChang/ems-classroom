@@ -81,6 +81,13 @@ let title=EMSLook.titleHTML(s)
  const cfg=Poll.config(s)
  main.innerHTML=title
  const panel=document.createElement('div');panel.className='pollPanel';main.append(panel)
+ if(cfg.slider){
+ const submit=document.createElement('button');submit.textContent='送出投票';submit.disabled=x.picks.length!==1
+ Poll.slider(panel,cfg,i=>{x.picks=i<0?[]:[i];submit.disabled=i<0},x.picks[0])
+ submit.onclick=()=>{x.votes=cfg.items.map((_,i)=>(x.votes?.[i]||0)+(i===x.picks[0]?1:0));x.picks=[];x.show=true;save();render()}
+ if(x.show){panel.replaceChildren();Poll.distribution(panel,cfg,x.votes)}else panel.append(submit)
+ return
+ }
  const entering=cfg.mode==='manual'||manualPage===s
  if(student||cfg.mode==='phone'||(!entering&&!x.show)){
  const hint=document.createElement('small');hint.textContent=cfg.multi?'複選':'單選';panel.append(hint)

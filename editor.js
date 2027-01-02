@@ -67,7 +67,7 @@ const itemTypes=['steps','single','multi','cards','sort','branch','task','chart'
 const graded=['single','multi','sort']
 const specifics={
  plain:['blocks','columns','textAlign'],cover:['label','meta'],media:['script'],
- team:['briefs'],single:['choiceReveal'],multi:['choiceReveal'],sort:['sortReveal'],cards:['backs','frontPictures'],branch:['paths'],chart:['pollMode','pollDisplay','pollColumns','pollMulti','other']
+ team:['briefs'],single:['choiceReveal'],multi:['choiceReveal'],sort:['sortReveal'],cards:['backs','frontPictures'],branch:['paths'],chart:['sliderMode','sliderUnit','pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
 function changeType(s,type){
@@ -356,6 +356,26 @@ function paint(){
  }
  if(s.type==='chart'){
  const panel=document.createElement('section');panel.className='pollPanel'
+ if(s.sliderMode){
+ const label=document.createElement('strong');label.textContent=s.sliderMode==='number'?'數值拉桿':'分級拉桿';panel.append(label)
+ if(s.sliderMode==='number'){
+ const fields=['最小值','最大值','間距'].map((name,i)=>{
+ const row=document.createElement('label'),input=document.createElement('input')
+ input.type='number';input.value=[s.items[0],s.items.at(-1),s.items[1]-s.items[0]][i]
+ row.append(name,input);panel.append(row)
+ input.oninput=()=>{
+ const list=Poll.numericItems(...fields.map(el=>el.valueAsNumber))
+ warning.textContent=list?'':'請輸入整數，間距需整除範圍，最多 1000 格。尚未套用。'
+ if(list){s.items=list;update()}
+ }
+ return input
+ })
+ const warning=document.createElement('small');panel.append(warning)
+ field('sliderUnit','單位')
+ }
+ Poll.settings(panel,s,(k,v)=>{s[k]=v;update()})
+ $('form').append(panel)
+ }else{
  const kind=document.createElement('label')
  kind.innerHTML='作答方式<select><option value="single">單選</option><option value="multi">複選</option></select>'
  const selectKind=kind.querySelector('select')
@@ -370,6 +390,7 @@ function paint(){
  const help=document.createElement('small')
  help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課如需輸入票數，請選手動輸入或點選手動補票。'
  panel.append(help);$('form').append(panel)
+ }
  }
  if(s.type==='team'){
  s.briefs??={}
@@ -411,7 +432,7 @@ function paint(){
  $('form').append(panel)
  }
  if(s.type==='cards')cardEditor(s)
- else if(s.items)field('items','內容或選項，每行一項',4)
+ else if(s.items&&s.sliderMode!=='number')field('items',s.sliderMode?'分級標籤，每行一級':'內容或選項，每行一項',4)
  if(graded.includes(s.type)){
  const key=s.type==='sort'?'sortReveal':'choiceReveal'
  const panel=document.createElement('section')
@@ -437,6 +458,7 @@ function insert(s){course.slides.splice(++n,0,clone(s));paint()}
 $('copy').onclick=()=>insert(course.slides[n])
 $('add').onclick=()=>{
  const type=$('type').value
+ if(type==='number'||type==='scale')return insert({type:'chart',sliderMode:type,sliderUnit:'',title:'新調查',sub:'拖曳選擇後送出',note:'',chapter:course.slides[n].chapter||'',seconds:60,untimed:true,pollMode:'phone',pollDisplay:'closed',items:type==='number'?Poll.numericItems(0,100,1):['很少','偶爾','有時','經常','總是']})
  if(type==='team')return insert({type,chapter:course.slides[n].chapter||'',seconds:60,title:'分組任務',sub:'請查看所屬組別的情報。',briefs:{},note:''})
  if(type==='plain')return insert({type,chapter:course.slides[n].chapter||'',seconds:60,title:'新投影片',sub:'',note:'',columns:0,blocks:[{heading:'',text:''},{heading:'',text:''}]})
  if(['cloud','ideas','qa'].includes(type))return insert({type,chapter:course.slides[n].chapter||'',seconds:120,title:{cloud:'想到院前救護，你會想到哪些關鍵字？',ideas:'哪一次交班讓你印象深刻？',qa:'你還想問什麼？'}[type],sub:type==='cloud'?'每次送出一個關鍵字。':'請勿輸入可辨識病人的資訊。',note:'',limit:type==='cloud'?3:1,maxChars:type==='cloud'?20:150,named:false,delayed:false})
@@ -461,7 +483,7 @@ $('publish').onclick=async()=>{try{validate(course);if(!confirm('將教材發布
  }catch(e){$('status').textContent=e.message;$('form').textContent='請回教材庫重新開啟。';return}
  }else course=JSON.parse(localStorage.emsDraft||'null')
  if(!course&&key){const {get,at,login}=await import('./cloud.js');await login();course=(await get(at('rooms/'+key+'/course'))).val()}
- course??=clone(base);for(let k in types)$('type').add(new Option(types[k],k));paint()
+ course??=clone(base);for(let k in types)$('type').add(new Option(types[k],k));$('type').add(new Option('數值拉桿','number'));$('type').add(new Option('分級拉桿','scale'));paint()
 })()
 
 function htmlFor(c,preview=false){

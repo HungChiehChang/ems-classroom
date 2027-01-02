@@ -81,9 +81,11 @@ function pollUI(reset){
  if(pic)pic.hidden=canSee||student
  const toggle=(el,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;el.append(b);return b}
  $('sub').textContent=canSee?(cfg.multi?'複選統計 · 百分比按總票數計算':'投票統計'):closed?'投票已結束':!enabled?'請舉手投票。':voting||!student?(cfg.multi?'複選':'單選')+(cfg.mode==='mixed'?' · 請勿重複舉手':''):''
+ if(cfg.slider&&!closed&&(!student||voting))$('sub').textContent=v.slide.sub||'拖曳選擇後送出'
  if(screenMode)$('sub').textContent=v.slide.sub||''
  $('reveal').textContent=closed?'重新開放':cfg.display==='private'?'統計（僅講師）':'統計／公開'
  function showOptions(panelForOptions){
+ if(cfg.slider)return Poll.slider(panelForOptions,cfg)
  const list=Poll.optionList(panelForOptions,student?1:cfg.columns)
  for(const item of cfg.items){
  const option=document.createElement(screenMode?'button':'p')
@@ -122,7 +124,8 @@ function pollUI(reset){
  }
  }else if(voting){
  let choices=[...(prior?.choices||mine||[])]
- const buttons=cfg.items.map((label,i)=>toggle(panel,String.fromCharCode(65+i)+'　'+label,()=>{
+ if(cfg.slider)Poll.slider(panel,cfg,i=>{choices=i<0?[]:[i];sync()},choices[0])
+ const buttons=cfg.slider?[]:cfg.items.map((label,i)=>toggle(panel,String.fromCharCode(65+i)+'　'+label,()=>{
  choices=cfg.multi?(choices.includes(i)?choices.filter(k=>k!==i):[...choices,i]):[i];sync()
  }))
  const input=document.createElement('textarea');input.maxLength=200;input.placeholder='請輸入其他內容，請勿填入個資';input.value=prior?.reply||'';panel.append(input)
@@ -151,7 +154,7 @@ function pollUI(reset){
  }else if(!closed&&!canSee&&(!student||!enabled)){
  if(screenMode){
  const hint=document.createElement('small')
- hint.textContent=enabled?(cfg.multi?'複選':'單選'):'請舉手投票。'
+ hint.textContent=cfg.slider?'請在手機上拖曳選擇':enabled?(cfg.multi?'複選':'單選'):'請舉手投票。'
  panel.append(hint)
  }
  showOptions(panel)
@@ -162,7 +165,8 @@ function pollUI(reset){
  if(canSee&&tally){
  if(!host)a.replaceChildren()
  const details=host&&cfg.mode==='mixed'?tally.nums.map((_,i)=>'（手機 '+tally.mobile[i]+'＋手動 '+tally.hand[i]+'）'):null
- Poll.bars(out,cfg.items,tally.nums,details)
+ if(cfg.slider)Poll.distribution(out,cfg,tally.nums)
+ else Poll.bars(out,cfg.items,tally.nums,details)
  if(closed&&cfg.other>=0){
  if(host&&tally.texts.length){
  toggle(out,v.showTexts?'收起其他回覆':(!publicPoll(v)?'僅講師查看其他回覆':'展示其他回覆')+'（'+tally.texts.length+'）',()=>update(loc('view'),{showTexts:!v.showTexts}).catch(error))
@@ -725,7 +729,7 @@ function readingPages(course){
  }
  if(s.type==='cover')Object.assign(page,pick(s,['label','meta']))
  if(s.type==='media')Object.assign(page,pick(s,['script']))
- if(Array.isArray(s.items))page.items=(s.type==='chart'?Poll.config(s).items:s.items).map(String)
+ if(s.sliderMode==='number')page.items=[s.items[0]+'–'+s.items.at(-1)+(s.sliderUnit||'')];else if(Array.isArray(s.items))page.items=(s.type==='chart'?Poll.config(s).items:s.items).map(String)
  if(s.type==='cards'&&s.frontPictures)page.frontPictures=pick(s.frontPictures,s.items.map((_,i)=>'c'+i))
  return page
  })
@@ -917,9 +921,9 @@ $('csv').onclick=()=>{
  const rows=[['教室','組別','暱稱','頁碼','題目','答案順序或回覆','答對','出現次數','讚數']]
  for(let [k,u] of Object.entries(root.users||{}))spec.slides.forEach((s,i)=>{
  if(!['single','multi','branch','chart','sort'].includes(s.type))return
- if(s.type==='chart'&&Poll.config(s).other>=0){
+ if(s.type==='chart'&&(s.sliderMode||Poll.config(s).other>=0)){
  const b=ballot(root.responses?.['p'+(offsetOf(state)+i)]?.[k],Poll.config(s))
- if(b)rows.push([id,root.groups===1?'':u.team,'匿名',i+1,s.title,b.choices.map(i=>i+1).join('、')+(b.reply?' · '+b.reply:'')])
+ if(b)rows.push([id,root.groups===1?'':u.team,'匿名',i+1,s.title,b.choices.map(i=>s.sliderMode?s.items[i]:i+1).join('、')+(b.reply?' · '+b.reply:'')])
  return
  }
  const v=root.answers?.['p'+(offsetOf(state)+i)]?.[k];rows.push([id,root.groups===1?'':u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])

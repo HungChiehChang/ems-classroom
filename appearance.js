@@ -377,7 +377,62 @@ Object.assign(EMSLook,{labels,groups,wall})
 const modes={phone:'手機投票',manual:'手動輸入',mixed:'混合投票'}
 const visibility={live:'即時顯示',closed:'收卷後揭曉',private:'僅講師可見'}
 const otherIndex=s=>s.items.findIndex(x=>/^其他(?:[：:（(].*)?$/.test(x.trim()))
+function numericItems(min,max,step){
+ const count=Math.round((max-min)/step)
+ if(![min,max,step].every(Number.isSafeInteger)||step<=0||count<1||count>1000||min+step*count!==max)return null
+ return Array.from({length:count+1},(_,i)=>String(min+i*step))
+}
+function slider(panel,cfg,change,prior){
+ const box=document.createElement('div'),range=document.createElement('input'),edges=document.createElement('div')
+ const numeric=cfg.slider==='number',value=document.createElement(numeric&&change?'input':'strong')
+ const list=cfg.items,unit=cfg.unit,first=list[0],last=list.at(-1)
+ box.style.cssText='width:96%;margin:1em auto;text-align:center;overflow-wrap:anywhere'
+ range.type='range';range.min=0;range.max=list.length-1;range.disabled=!change
+ range.style.cssText='width:100%;height:44px;accent-color:#363595;padding:0;touch-action:pan-y'
+ range.setAttribute('aria-label','拖曳選擇')
+ edges.style.cssText='display:flex;justify-content:space-between;gap:1em'
+ for(const label of [first,last]){const el=document.createElement('span');el.textContent=label+unit;edges.append(el)}
+ value.style.cssText='font-size:1.35em;color:#243765;font-weight:bold;max-width:75%;text-align:center'
+ if(numeric&&change){
+ value.type='number';value.min=first;value.max=last;value.step=Number(list[1])-Number(first)
+ value.setAttribute('aria-label','直接輸入數值')
+ value.oninput=()=>{const i=list.indexOf(String(value.valueAsNumber));if(i>=0)range.value=i;range.setAttribute('aria-valuetext',i<0?'請確認數值':list[i]+unit);change(i)}
+ }
+ function draw(){
+ const i=+range.value
+ if(numeric&&change)value.value=list[i];else value.textContent=list[i]
+ range.setAttribute('aria-valuetext',list[i]+unit)
+ }
+ range.value=prior??0;draw()
+ range.oninput=()=>{draw();change(+range.value)}
+ box.append(value,unit,range,edges)
+ if(change){
+ const confirm=document.createElement('button')
+ confirm.textContent='選用第一個值';confirm.hidden=prior!=null;range.addEventListener('input',()=>confirm.hidden=true);value.addEventListener('input',()=>confirm.hidden=true);confirm.onclick=()=>{confirm.hidden=true;draw();change(+range.value)}
+ box.append(confirm)
+ }else if(!numeric){
+ const labels=document.createElement('p');labels.textContent=list.join('　／　');box.replaceChildren(labels)
+ }else box.replaceChildren(range,edges)
+ panel.append(box)
+}
+function distribution(el,cfg,nums){
+ const list=cfg.items
+ if(cfg.slider!=='number'){bars(el,list,nums);return}
+ const width=Math.ceil(list.length/8),labels=[],sums=[],raw=[]
+ list.forEach((v,i)=>{
+ if(i%width===0){const end=list[Math.min(i+width-1,list.length-1)];labels.push((v===end?v:v+'–'+end)+cfg.unit);sums.push(0)}
+ sums[sums.length-1]+=nums[i]
+ for(let k=0;k<nums[i];k++)raw.push(Number(v))
+ })
+ bars(el,labels,sums)
+ if(!raw.length)return
+ const fmt=n=>Number(n.toFixed(2)),q=p=>{const x=(raw.length-1)*p,i=Math.floor(x);return raw[i]+(x-i)*(raw[Math.ceil(x)]-raw[i])}
+ const summary=document.createElement('p')
+ summary.textContent='平均 '+fmt(raw.reduce((a,b)=>a+b,0)/raw.length)+cfg.unit+'　中位數 '+fmt(q(.5))+cfg.unit+'　四分位距 '+fmt(q(.75)-q(.25))+cfg.unit+'　零值 '+raw.filter(x=>x===0).length+' 人'
+ el.prepend(summary)
+}
 function config(s){
+ if(s.sliderMode)return {items:s.items,slider:s.sliderMode,unit:s.sliderUnit||'',multi:false,other:-1,mode:'phone',columns:1,display:s.pollDisplay||'closed'}
  const index=otherIndex(s),enabled=s.other??(index>=0)
  const items=[...s.items]
  if(enabled&&index<0)items.push('其他')
@@ -392,9 +447,9 @@ function select(parent,label,options,value,change){
 }
 function settings(el,s,change){
  const cfg=config(s)
- select(el,'投票方式',modes,cfg.mode,v=>change('pollMode',v))
+ if(!cfg.slider)select(el,'投票方式',modes,cfg.mode,v=>change('pollMode',v))
  select(el,'統計結果',visibility,cfg.display,v=>change('pollDisplay',v))
- select(el,'投影選項排版',{1:'單欄',2:'雙欄'},cfg.columns,v=>change('pollColumns',Number(v)))
+ if(!cfg.slider)select(el,'投影選項排版',{1:'單欄',2:'雙欄'},cfg.columns,v=>change('pollColumns',Number(v)))
 }
 function optionList(panel,columns){
  const list=document.createElement('div')
@@ -460,5 +515,5 @@ function manual(el,cfg,data,save){
  },markSaved(){dirty=false}}
 
 }
-window.Poll={optionList,config,settings,manual,bars,comments,counts,modes,visibility}
+window.Poll={slider,numericItems,distribution,optionList,config,settings,manual,bars,comments,counts,modes,visibility}
 })()
