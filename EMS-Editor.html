@@ -950,6 +950,43 @@ function changeType(s,type){
  next.typeCache=cache
  return next
 }
+function pollMethod(s){
+ return s.sliderMode||(s.pollMulti?'multi':'single')
+}
+function switchPoll(s,method){
+ const next=clone(s)
+ const from=s.sliderMode||'choices'
+ const to=['single','multi'].includes(method)?'choices':method
+ if(from!==to){
+ next.typeCache??={}
+ const saved=next.typeCache.pollVariants??={}
+ if(from==='choices')saved.mode=s.pollMode||'phone'
+ if(from==='number'){
+ saved.range=[+s.items[0],+s.items.at(-1),s.items[1]-s.items[0]]
+ saved.unit=s.sliderUnit||''
+ }else saved[from]=s.items.slice()
+ delete next.sliderUnit
+ if(to==='number'){
+ next.items=Poll.numericItems(...(saved.range||[0,100,1]))||Poll.numericItems(0,100,1)
+ next.sliderUnit=saved.unit||''
+ delete saved.range;delete saved.unit
+ }else{
+ const other=to==='choices'?'scale':'choices'
+ next.items=(saved[to]||saved[other]||(to==='choices'?['選項 1','選項 2']:['很少','偶爾','有時','經常','總是'])).slice()
+ delete saved[to]
+ }
+ if(to==='choices'){
+ delete next.sliderMode
+ next.pollMode=saved.mode||'phone'
+ delete saved.mode
+ }else{
+ next.sliderMode=to
+ next.pollMode='phone'
+ }
+ }
+ next.pollMulti=method==='multi'
+ return next
+}
 function typeControls(s){
  const panel=document.createElement('section');panel.className='typeControls'
  const select=document.createElement('select');select.setAttribute('aria-label','更改本頁類型')
@@ -1050,7 +1087,7 @@ function paint(){
  course.slides.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+' · '+v.title;b.className=n===i?'on':'';b.onclick=()=>{n=i;paint()};$('deck').append(b)})
  $('deck').children[n].scrollIntoView({block:'nearest'})
  let s=course.slides[n];$('page').textContent='編輯第 '+(n+1)+' 頁　／　'+types[s.type];$('form').replaceChildren();typeControls(s)
- function field(k,title,rows=0){
+ function field(k,title,rows=0,parent=$('form')){
  let l=document.createElement('label'),el=document.createElement(rows?'textarea':'input')
  l.textContent=title;if(rows)el.rows=rows
 
@@ -1060,7 +1097,7 @@ function paint(){
  if(k==='answer'&&s.type==='multi')s[k].sort((a,b)=>a-b)
  if(k==='answer')$('form').querySelector('.typeControls small').textContent=''
  update()}
- l.append(el);$('form').append(l)
+ l.append(el);parent.append(l)
  }
  field('chapter','章節名稱（可留白）')
  const all=document.createElement('button')
@@ -1189,8 +1226,20 @@ function paint(){
  }
  if(s.type==='chart'){
  const panel=document.createElement('section');panel.className='pollPanel'
+ const kind=document.createElement('label'),selectKind=document.createElement('select')
+ for(const [key,label] of Object.entries({single:'單選',multi:'複選',number:'數值拉桿',scale:'分級拉桿'}))selectKind.add(new Option(label,key))
+ selectKind.value=pollMethod(s)
+ selectKind.onchange=()=>{
+ const next=switchPoll(s,selectKind.value)
+ const slides=course.slides.slice();slides[n]=next
+ if(JSON.stringify({...course,slides}).length>700000){
+ selectKind.value=pollMethod(s);alert('教材空間不足，未切換作答方式。');return
+ }
+ course.slides[n]=next;paint()
+ }
+ kind.append('作答方式',selectKind);panel.append(kind)
+ $('form').append(panel)
  if(s.sliderMode){
- const label=document.createElement('strong');label.textContent=s.sliderMode==='number'?'數值拉桿':'分級拉桿';panel.append(label)
  if(s.sliderMode==='number'){
  const fields=['最小值','最大值','間距'].map((name,i)=>{
  const row=document.createElement('label'),input=document.createElement('input')
@@ -1204,17 +1253,10 @@ function paint(){
  return input
  })
  const warning=document.createElement('small');panel.append(warning)
- field('sliderUnit','單位')
+ field('sliderUnit','單位',0,panel)
  }
  Poll.settings(panel,s,(k,v)=>{s[k]=v;update()})
- $('form').append(panel)
  }else{
- const kind=document.createElement('label')
- kind.innerHTML='作答方式<select><option value="single">單選</option><option value="multi">複選</option></select>'
- const selectKind=kind.querySelector('select')
- selectKind.value=s.pollMulti?'multi':'single'
- selectKind.onchange=()=>{s.pollMulti=selectKind.value==='multi';update()}
- panel.append(kind)
  Poll.settings(panel,s,(k,v)=>{s[k]=v;update()})
  const label=document.createElement('label'),check=document.createElement('input')
  check.type='checkbox';check.checked=Poll.config(s).other>=0
@@ -1222,7 +1264,7 @@ function paint(){
  label.append(check,'「其他」開放文字輸入');panel.append(label)
  const help=document.createElement('small')
  help.textContent='勾選後自動補上「其他」。已有同名選項時沿用。開放文字時每人可送出 5 次，只計最後一票。手機同步需連線並啟用文字牆規則。單機授課如需輸入票數，請選手動輸入或點選手動補票。'
- panel.append(help);$('form').append(panel)
+ panel.append(help)
  }
  }
  if(s.type==='team'){
