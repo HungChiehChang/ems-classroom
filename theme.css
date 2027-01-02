@@ -249,3 +249,12 @@ article select[aria-label="預覽分組情報"]{font:inherit;color:#24346e;paddi
 article .opt.choiceMark{outline:none}
 body:not(:has(article)) #activity .stack button[aria-pressed=true]{background:#e0e7ff;color:#21266a;outline:2px solid #343599}
 #activity .stack button[aria-pressed=true]::before{content:"✓　"}
+
+.choiceList{display:grid;gap:inherit}
+article .choiceGrid,.projector #results.choiceGrid{display:grid;grid-template-columns:repeat(var(--choice-cols),minmax(0,1fr));gap:.55cqw .9cqw;align-items:stretch}
+.choiceGrid>*{min-width:0;overflow-wrap:anywhere}
+.choiceGrid>.opt{gap:.55em}
+.choiceGrid>.opt b{flex-shrink:0}
+.choiceGrid>.choiceMark{margin:0}
+.choiceGrid>.choiceMark>span:last-child{flex-shrink:0}
+.choiceGrid>section{grid-column:1/-1}

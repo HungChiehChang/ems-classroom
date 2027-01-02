@@ -345,7 +345,16 @@ function markChoice(el,answer,selected,i){
  badge.textContent={right:'✓ 正確',miss:'! 漏選',wrong:'✕ 錯選'}[state]
  el.append(badge)
 }
-window.EMSLook={teamPanels,markChoice,slideFace,slidePicture,titleHTML,rows,flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
+function choiceLayout(container,s){
+ if(!['single','multi'].includes(s.type))return
+ const count=s.items.length,longest=Math.max(...s.items.map(text=>Array.from(text).length))
+ const auto=count>=12&&longest<=8?4:count>=9&&longest<=12?3:count>=6?2:1
+ const cols=Math.min(count,[1,2,3,4].includes(s.choiceColumns)?s.choiceColumns:auto)
+ if(cols<2)return
+ container.classList.add('choiceGrid')
+ container.style.setProperty('--choice-cols',cols)
+}
+window.EMSLook={choiceLayout,teamPanels,markChoice,slideFace,slidePicture,titleHTML,rows,flashcards,cardImage,alignment,pictureScale,fold,chapter,plain,today,resize,picture,apply,preferences,controls,original}
 apply(preferences())
 })()
 

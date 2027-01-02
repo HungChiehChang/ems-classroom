@@ -483,6 +483,16 @@ function paint(){
  if(s.type==='cards')cardEditor(s)
  else if(s.items&&s.sliderMode!=='number')field('items',s.sliderMode?'分級標籤，每行一級':'內容或選項，每行一項',4)
  if(graded.includes(s.type)){
+ if(s.type!=='sort'){
+ const row=document.createElement('label'),columns=document.createElement('select')
+ row.append('投影選項欄數',columns)
+ for(const [i,name] of ['自動','單欄','兩欄','三欄','四欄'].entries())columns.add(new Option(name,i))
+ columns.value=s.choiceColumns||0
+ columns.onchange=()=>{s.choiceColumns=Number(columns.value);update()}
+ const help=document.createElement('small')
+ help.textContent='自動排版會依選項數和文字長度調整。學生手機維持單欄。'
+ $('form').append(row,help)
+ }
  const key=s.type==='sort'?'sortReveal':'choiceReveal'
  const panel=document.createElement('section')
  panel.innerHTML='<label>'+types[s.type].replace('排序題','排序')+'答案公布方式<select><option value="class">講師統一公布</option><option value="self">學生送出後自行揭露</option></select></label><small></small>'

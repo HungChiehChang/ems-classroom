@@ -611,6 +611,7 @@ function draw(){
  if(vote&&!poll&&!r.show){
  const section=document.createElement('section')
  section.innerHTML=t==='sort'?EMSLook.rows(items.map((v,i)=>(i+1)+'　'+v)):items.map((v,i)=>'<div class=opt><b>'+String.fromCharCode(65+i)+'</b>'+esc(v)+'</div>').join('')
+ EMSLook.choiceLayout(section,s)
  $('activity').append(section)
  return
  }
@@ -684,6 +685,7 @@ function draw(){
  if(s.answer)results+='<section>參考答案　'+s.answer.map(i=>t==='sort'?esc(items[i]):String.fromCharCode(65+i)).join(t==='sort'?' → ':'、')+'<br>'+esc(s.why)+'</section>'
  if(t==='branch')results+=s.paths.map((path,i)=>'<p>'+String.fromCharCode(65+i)+'　'+path.map(esc).join(' · ')+'</p>').join('')
  $('results').innerHTML=results
+ if(screenMode)EMSLook.choiceLayout($('results'),s)
  if(s.answer&&['single','multi'].includes(t)){
  $('results').querySelectorAll(':scope > div').forEach((el,i)=>EMSLook.markChoice(el,s.answer,student?r.mine:null,i))
  if(student&&r.mine){

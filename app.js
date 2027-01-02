@@ -145,7 +145,7 @@ $('#url').value=url
 function qr(){try{url=new URL($('#url').value).href;if(!/^https?:/.test(url))throw Error();const q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),path='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))path+='M'+j+' '+i+'h1v1h-1z';$('#code').innerHTML='<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+path+'"/></svg>'}catch{$('#code').textContent='請提供可由手機開啟的網址'}}
 $('#gen').onclick=qr;if(url)qr();return}
 if(t==='branch')body=x.path==null?opts(items):rows(s.paths[x.path])+action('返回決策點')
-if(t==='single'||t==='multi')body=opts(items)
+if(t==='single'||t==='multi')body='<div class=choiceList>'+opts(items)+'</div>'
 if(t==='sort')body=x.order.map((i,j)=>'<div class=item draggable=true data-j="'+j+'">'+(j+1)+'　<span>'+esc(items[i])+'</span><button data-m="-1">↑</button><button data-m="1">↓</button></div>').join('')
 if(['single','multi','sort'].includes(t)&&s.answer?.length){
 let correct=JSON.stringify(t==='sort'?x.order:[...x.picks].sort((a,b)=>a-b))===JSON.stringify(s.answer)
@@ -153,6 +153,7 @@ body+=x.show?'<div class=feedback>'+(correct?'答對了':'再核對一下')+'　
 }
 if(t==='media')body='<div class=row>'+action('▶ 朗讀交班')+action('停止','stop')+'<label>選取音訊或影片<input hidden type=file accept="audio/*,video/*"></label></div><div id=player></div><details><summary>顯示逐字稿</summary>'+esc(s.script)+'</details>'
 main.innerHTML=title+'<section>'+body+'</section>'
+if(!student&&['single','multi'].includes(t))EMSLook.choiceLayout(main.querySelector('.choiceList'),s)
 if(x.show&&['single','multi'].includes(t))main.querySelectorAll('[data-i]').forEach((el,i)=>EMSLook.markChoice(el,s.answer,x.picks,i))
 main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let i=+b.dataset.i;x.show=false;if(t==='branch')x.path=i;else if(t==='multi')x.picks=x.picks.includes(i)?x.picks.filter(k=>k!==i):[...x.picks,i];else x.picks=[i];render()})
 function move(i,j){if(j<0||j>=items.length)return;x.order.splice(j,0,x.order.splice(i,1)[0]);x.show=false;render()}
