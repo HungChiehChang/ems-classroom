@@ -560,6 +560,64 @@ if(host){
  finally{switching=false;apply.disabled=false}
  }
 }
+// Only the room owner can read the private course and navigate from the projector.
+let projectionDeck=null
+async function loadProjection(v){
+ const base=offsetOf(v)
+ if(projectionDeck===base)return
+ projectionDeck=base
+ root=null;spec=null
+ $('projectionBar').hidden=true
+ if(auth.currentUser?.isAnonymous)return
+ try{
+ if((await get(loc('owner'))).val()!==uid)return
+ const course=(await get(loc('course'))).val()
+ if(!state||projectionDeck!==base||course?.slides?.length!==v.total)return
+ spec=course
+ root={}
+ const menu=$('projectionMenu')
+ menu.replaceChildren(...course.slides.map((s,i)=>new Option((i+1)+' · '+s.title,i)))
+ $('projectionBar').hidden=false
+ syncProjection()
+ }catch{ /* Other viewers keep a read-only projection. */ }
+}
+function syncProjection(){
+ if(!root||!state)return
+ const index=localPage(state)
+ $('projectionMenu').value=String(index)
+ $('projectionPrev').disabled=index===0
+ $('projectionNext').disabled=index===state.total-1
+}
+if(screenMode){
+ EMSLook.fold($('projectionBar'))
+ $('projectionPrev').onclick=()=>cmd('jump',localPage(state)-1)
+ $('projectionNext').onclick=()=>cmd('jump',localPage(state)+1)
+ $('projectionMenu').onchange=e=>{cmd('jump',Number(e.target.value));syncProjection()}
+}
+let cardPicks=[]
+function bindCards(area){
+ const grid=area.querySelector('.flipGrid')
+ syncCards()
+ Array.from(grid.children).forEach((button,i)=>button.addEventListener('click',()=>saveCard(i)))
+}
+function syncCards(){
+ const grid=$('layout').querySelector('.flipGrid')
+ if(!grid)return
+ cardPicks.length=0
+ const key=state.page+'_'+state.round
+ Array.from(grid.children).forEach((button,i)=>{
+ const back=state.flips?.[key]?.['c'+i]===true
+ if(back)cardPicks.push(i)
+ button.classList.toggle('selected',back)
+ button.setAttribute('aria-pressed',String(back))
+ })
+}
+function saveCard(i){
+ if(!online||switching||!state||state.slide.type!=='cards'){syncCards();return}
+ if(!host&&!root)return
+ const key=state.page+'_'+state.round
+ set(loc('view/flips/'+key+'/c'+i),cardPicks.includes(i)?true:null).catch(e=>{syncCards();error(e)})
+}
 function draw(){
  const ungrouped=host?root.groups===1:auto===1
  let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
@@ -602,7 +660,7 @@ function draw(){
  if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
  let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,t==='join'?s.sub:null,selfReveal(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
- if(tag===last){if(t==='team')showTeam();else if(poll)pollUI(false);else if(isWall(s))wallUI();return}
+ if(tag===last){if(t==='cards'&&!student)syncCards();else if(t==='team')showTeam();else if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,localPage(r)+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
@@ -614,7 +672,8 @@ function draw(){
  if(screenMode){
  const target=$('layout').firstElementChild
  document.querySelector('main').scrollTop=0
- const fixed=EMSLook.slideFace(target,s,r.step)
+ const fixed=EMSLook.slideFace(target,s,r.step,cardPicks)
+ if(t==='cards')bindCards(target)
  if(!fixed)target.innerHTML=EMSLook.titleHTML(s)+'<div id=activity></div><div id=results></div>'
  target.insertAdjacentHTML('beforeend','<div id=ranks></div>')
  EMSLook.slidePicture(target,s)
@@ -711,7 +770,10 @@ function draw(){
  a.innerHTML='<button id=say>▶ 朗讀交班</button><details><summary>逐字稿</summary>'+esc(s.script)+'</details><label>本機影音<input type=file accept="audio/*,video/*"></label><div id=player></div>'
  $('say').onclick=()=>{let u=new SpeechSynthesisUtterance(s.script);u.lang='zh-TW';speechSynthesis.speak(u)}
  a.querySelector('input').onchange=e=>{let f=e.target.files[0];if(f){let v=document.createElement(f.type.startsWith('video')?'video':'audio');v.controls=true;v.src=URL.createObjectURL(f);$('player').replaceChildren(v)}}
- }else if(t==='cards')a.append(EMSLook.flashcards(s))
+ }else if(t==='cards'){
+ a.append(EMSLook.flashcards(s,host?cardPicks:[]))
+ if(host)bindCards(a)
+ }
  else if(t==='cover')a.innerHTML='<section><strong>'+esc(s.label)+'</strong><p>'+esc(s.meta)+'</p></section>'
  else a.innerHTML=items.slice(0,t==='steps'?r.step:items.length).map(v=>'<section>'+esc(v)+'</section>').join('')
 }
@@ -869,7 +931,8 @@ function paint(){
  $('ranks').textContent=v.show&&v.scores?.length?'累計平均答對題數　'+v.scores.map(([g,n])=>g+' 組 '+n).join('　·　'):''
 }
 async function control(cmd,to){
- if(!root||!online||switching||$('deckDialog').open)return
+ if(!root||!state||state.closing||!online||switching||$('deckDialog').open)return
+ if(screenMode&&!['prev','next','jump','play','reset'].includes(cmd))return
  const v=state,s=spec.slides[localPage(v)],now=(Date.now()+offset)/1000
  let j=v.page,next={...v}
  if(cmd==='next'){if(s.type==='steps'&&v.step<s.items.length)next.step++;else j++}
@@ -878,6 +941,11 @@ async function control(cmd,to){
  if(!spec.slides[j-offsetOf(v)])return
  if(j!==v.page){
  next={...deckView(spec,j,0,v.round+1,offsetOf(v)),timer:v.timer!==false}
+ if(screenMode&&isPoll(next.slide)){
+ const settings=(await get(loc('pollSettings/p'+j))).val()
+ if(state.page!==v.page||state.round!==v.round)return
+ root.pollSettings={['p'+j]:settings}
+ }
  if(isPoll(next.slide)&&root.pollSettings?.['p'+j]){
  Object.assign(next,root.pollSettings['p'+j])
  if(next.slide.poll)next.slide.limit=pollConfig(next).mode==='manual'?0:5
@@ -924,7 +992,7 @@ if(host){
 }
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c))
 $('titles').onchange=e=>cmd('jump',+e.target.value)
-if(host||screenMode)window.onkeydown=e=>{if($('deckDialog').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}
+if(host||screenMode)window.onkeydown=e=>{if($('deckDialog').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.key===' '&&e.target.closest('button'))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host||root)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}
 async function api(d){
  if(!online)return false
  try{await set(loc('answers/p'+d.page+'/'+uid),{values:d.v,round:d.round});return true}catch(e){error(e);return false}
@@ -961,7 +1029,7 @@ $('csv').onclick=()=>{
  })
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.download='EMS-'+id+'.csv';a.click()
 }
-function gone(){state=null;summary={};syncReading();$('room').hidden=$('login').hidden=true;$('status').textContent='教室不存在或已關閉'}
+function gone(){if(screenMode){$('projectionBar').hidden=true;projectionDeck=null;root=spec=null}state=null;summary={};syncReading();$('room').hidden=$('login').hidden=true;$('status').textContent='教室不存在或已關閉'}
 function listen(k,fn){return onValue(loc(k),snap=>fn(snap.val()),error)}
 async function start(){
  if(!auth||!/^\d{6}$/.test(id)){location.replace('./');return}
@@ -1027,6 +1095,7 @@ async function start(){
  $('text').value='';window.scrollTo(0,0)
  }
  state=v
+ if(screenMode){loadProjection(v);syncProjection()}
  if(student&&pageKey!==v.page){mine=null;myRound=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
  if(isWall(v.slide)||v.slide.poll){
  stopPosts=listen('responses/p'+v.page+'/'+uid,m=>{ownPosts=m||{};paint()})

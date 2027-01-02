@@ -12,8 +12,14 @@ if(new URLSearchParams(location.search).get('mode')==='screen'){
 .projector #full:hover,.projector #full:focus-visible{background:#e5eaff;outline:2px solid #5356b9}
 
 .projector #timer{background:#19365d;padding:.25em .65em;border-radius:.5em}
-.projector footer nav{display:flex;align-items:center;gap:1em;font-size:.88em}
-.projector #net{color:var(--soft)}
+.projector #code{margin-left:auto;white-space:nowrap;font-size:.95em;color:#a24409;font-variant-numeric:tabular-nums}
+.projector #full{flex:none}
+.projector :is(#brand,#chapter){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.projector #projectionBar .foldTools{flex-wrap:nowrap}
+.projector #projectionBar button{white-space:nowrap}
+.projector #projectionMenu{min-width:0;max-width:40cqw;flex:1;padding:.35em .6em;border:1px solid #b9c9dc;border-radius:.55em;color:#183656;background:white;font:inherit}
+.projector #projectionBar button:disabled{opacity:.45;cursor:default}
+@media(max-width:600px){.projector #projectionBar{font-size:12px;gap:5px}.projector #projectionBar button{padding:.4em}.projector #brand{max-width:32vw}}
 .projector header{position:relative;border-bottom:0;padding-bottom:5px}
 .projector #progress{position:absolute;inset:auto 0 0;width:100%;height:clamp(3px,.34cqw,6px);appearance:none;-webkit-appearance:none;border:0;border-radius:6px;overflow:hidden;background:#d7dff1;color:#343599}
 .projector #progress::-webkit-progress-bar{background:#d7dff1}
@@ -57,7 +63,11 @@ if(document.getElementById('slideStyle').media==='all'){
  const deck=document.createElement('article'),main=document.querySelector('main'),head=document.querySelector('header')
  const footer=document.createElement('footer')
  head.querySelector('#brand').after(document.getElementById('chapter'))
- footer.append(main.querySelector('nav'))
+ head.querySelector('#full').before(document.getElementById('code'))
+ main.querySelector('nav').hidden=true
+ footer.id='projectionBar'
+ footer.hidden=true
+ footer.innerHTML='<button id="projectionPrev">← 上一頁</button><label for="projectionMenu">目錄</label><select id="projectionMenu" aria-label="投影目錄"></select><button id="projectionNext">下一頁 →</button>'
  head.append(document.getElementById('progress'))
  deck.append(head,main,footer)
  document.body.prepend(deck)
