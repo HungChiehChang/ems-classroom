@@ -66,7 +66,7 @@ window.pageForPreview=()=>({...course,appearance:course.appearance||EMSLook.pref
 const itemTypes=['steps','single','multi','cards','sort','branch','task','chart']
 const graded=['single','multi','sort']
 const specifics={
- plain:['blocks','columns','textAlign'],cover:['label','meta'],media:['script'],
+ plain:['blocks','columns','textAlign'],cover:['label','meta','hideCoverImage'],media:['script'],
  team:['briefs'],single:['choiceReveal'],multi:['choiceReveal'],sort:['sortReveal'],cards:['backs','frontPictures'],branch:['paths'],chart:['sliderMode','sliderUnit','pollMode','pollDisplay','pollColumns','pollMulti','other']
 }
 for(const t of ['cloud','qa','ideas'])specifics[t]=['limit','maxChars','named','delayed']
@@ -341,6 +341,13 @@ function paint(){
  const src=await EMSLook.resize(picker.files[0],Math.min(room,100000))
  if(mediaBox.isConnected){s.picture=src;paint()}
  }catch(e){msg.textContent=e.message}finally{picker.value='';add.disabled=false}
+ }
+ if(s.type==='cover'){
+ const label=document.createElement('label'),hide=document.createElement('input')
+ hide.type='checkbox';hide.checked=!!s.hideCoverImage
+ hide.onchange=()=>{if(hide.checked)s.hideCoverImage=true;else delete s.hideCoverImage;update()}
+ label.append(hide,'不顯示圖片')
+ mediaBox.querySelector('b').after(label)
  }
  $('form').append(mediaBox)
  if(s.picture)field('caption','圖片替代文字')

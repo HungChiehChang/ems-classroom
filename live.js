@@ -727,7 +727,10 @@ function readingPages(course){
  Object.assign(page,pick(s,['columns','textAlign']))
  page.blocks=s.blocks.map(b=>({heading:'',text:'',...pick(b,['heading','text','picture','pictureScale','textAlign'])}))
  }
- if(s.type==='cover')Object.assign(page,pick(s,['label','meta']))
+ if(s.type==='cover'){
+ Object.assign(page,pick(s,['label','meta']))
+ if(s.hideCoverImage)delete page.picture
+ }
  if(s.type==='media')Object.assign(page,pick(s,['script']))
  if(s.sliderMode==='number')page.items=[s.items[0]+'–'+s.items.at(-1)+(s.sliderUnit||'')];else if(Array.isArray(s.items))page.items=(s.type==='chart'?Poll.config(s).items:s.items).map(String)
  if(s.type==='cards'&&s.frontPictures)page.frontPictures=pick(s.frontPictures,s.items.map((_,i)=>'c'+i))

@@ -125,7 +125,15 @@ function rows(list){return list.map(v=>'<div class=item>'+htmlText(v)+'</div>').
 function slideFace(target,s,step,picks,save,taskControl){
  const t=s.type,esc=htmlText
  if(t==='cover'){
-target.innerHTML='<div class=hero><div><small>'+esc(s.label)+'</small><h1 id=question>'+esc(s.title).replaceAll('\n','<br>')+'</h1><p id=sub>'+esc(s.sub)+'</p><small>'+esc(s.meta)+'</small></div><svg viewBox="0 0 400 400" fill="none" stroke="#6798ba"><circle cx="200" cy="200" r="182" stroke-dasharray="1 7" stroke-width="6"/><circle cx="200" cy="200" r="145" opacity=".5"/><circle cx="200" cy="200" r="110" fill="#163e5e"/><path d="M15 200H385 M200 15V385" opacity=".32"/><path d="M28 200H100L123 173L153 240L190 90L224 292L255 174L277 200H372" stroke="#ff9446" stroke-width="9" stroke-linejoin="round"/><circle cx="372" cy="200" r="9" fill="white"/></svg></div>';return true}
+target.innerHTML='<div class=hero><div><small>'+esc(s.label)+'</small><h1 id=question>'+esc(s.title).replaceAll('\n','<br>')+'</h1><p id=sub>'+esc(s.sub)+'</p><small>'+esc(s.meta)+'</small></div><svg viewBox="0 0 400 400" fill="none" stroke="#6798ba"><circle cx="200" cy="200" r="182" stroke-dasharray="1 7" stroke-width="6"/><circle cx="200" cy="200" r="145" opacity=".5"/><circle cx="200" cy="200" r="110" fill="#163e5e"/><path d="M15 200H385 M200 15V385" opacity=".32"/><path d="M28 200H100L123 173L153 240L190 90L224 292L255 174L277 200H372" stroke="#ff9446" stroke-width="9" stroke-linejoin="round"/><circle cx="372" cy="200" r="9" fill="white"/></svg></div>'
+ if(s.hideCoverImage){
+ const hero=target.querySelector('.hero')
+ hero.querySelector('svg').remove()
+ hero.style.gridTemplateColumns='1fr'
+ hero.style.textAlign='center'
+ }
+ return true
+ }
 
  if(!['steps','task','plain','cards'].includes(t))return false
  target.innerHTML=titleHTML(s)
@@ -242,6 +250,7 @@ function cardImage(s,i){
  return img
 }
 function picture(s){
+ if(s.type==='cover'&&s.hideCoverImage)return
  if(typeof s.picture!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.picture))return
  const img=new Image()
  img.src=s.picture;img.alt=s.caption||'本頁配圖';img.className='slidePicture'
