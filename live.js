@@ -179,7 +179,7 @@ function pollUI(reset){
 }
 
 function collect(d,page){
- const key='p'+page,s=d.course.slides[page],posts={},sources={}
+ const key='p'+page,s=d.course.slides[page-offsetOf(d.view)],posts={},sources={}
  let submitted=0
  for(const [u,slots] of Object.entries(d.responses?.[key]||{})){
  let any=false
@@ -257,7 +257,7 @@ function selfSort(slide){
 // Only the instructor writes these private response slots, after a valid submission.
 // They are separate from the class view, public summary and graded answers.
 function sendSortFeedback(d){
- const {page,round,show}=d.view,slide=d.course.slides[page]
+ const {page,round,show}=d.view,slide=d.course.slides[page-offsetOf(d.view)]
  if(show||!selfSort(slide)||!slide.answer?.length)return
  const key='sort'+page,patch={}
  const chunks=JSON.stringify({answer:slide.answer,why:slide.why||''}).match(/[\s\S]{1,140}/gu)
@@ -390,6 +390,92 @@ function sortEditor(area,items,order){
  })
  number()
 }
+// Page keys are also used by the room rules for submissions. Each deck gets
+// its own range (200 slides maximum); existing rooms start at offset zero.
+const offsetOf=v=>v?.deckOffset||0
+const localPage=v=>v.page-offsetOf(v)
+function deckView(course,page,step,round,base){
+ return {...view(course,page-base,step,round),deckOffset:base,page}
+}
+let switching=false
+if(host){
+ const dialog=$('deckDialog'),select=$('deckSelect'),mode=$('deckStart'),status=$('deckMessage'),apply=$('deckApply')
+ let options=[],opened,lib,request=0
+ function describe(){
+ const option=options[select.value]
+ mode.disabled=!option?.saved
+ mode.value=option?.saved?'resume':'first'
+ status.textContent=option?.saved?'上次停在第 '+(localPage(option.saved.view)+1)+' 頁。從第一頁開始也會保留作答紀錄。':'將從第一頁開始，使用獨立的作答紀錄。'
+ }
+ select.onchange=describe
+ $('switchDeck').onclick=async()=>{
+ if(!root||switching)return
+ if(isPoll(state.slide)&&currentManual?.dirty){alert('請先更新手動票數。');return}
+ const current=++request
+ opened=offsetOf(state)
+ options=[];select.replaceChildren();apply.disabled=mode.disabled=true
+ status.textContent='載入我的教材…';dialog.showModal()
+ function add(label,course,saved,key){
+ select.add(new Option(label+'（'+course.slides.length+' 頁）',String(options.length)))
+ options.push({course,saved,key})
+ }
+ const known=new Set()
+ const signature=c=>JSON.stringify([c.name,c.slides.map(s=>[s.title,s.type])])
+ known.add(signature(spec))
+ for(const [key,saved] of Object.entries(root.savedDecks||{})){
+ add('接續 · '+saved.course.name+' ／ 第 '+(localPage(saved.view)+1)+' 頁 · 紀錄 '+(offsetOf(saved.view)/1000+1),saved.course,saved,key)
+ known.add(signature(saved.course))
+ }
+ try{
+ lib=await import('./library.js')
+ await lib.init()
+ const books=[...lib.listLocal(),...await lib.listCloud()]
+ if(!books.some(b=>b.id===lib.defaultId))books.push({id:lib.defaultId,payload:await (await fetch('course.json')).text()})
+ if(current!==request||!dialog.open)return
+ const draft=lib.draft()
+ if(draft?.slides)books.push({payload:JSON.stringify(draft),draft:true})
+ for(const b of books){
+ const course=JSON.parse(b.payload)
+ if(!course.slides?.length)continue
+ add((known.has(signature(course))?'另開新紀錄 · ':b.draft?'本機草稿 · ':'我的教材 · ')+course.name,course)
+ }
+ }catch(e){console.error(e);if(!options.length){status.textContent='無法讀取教材，請檢查連線。';return}}
+ if(options.length){apply.disabled=false;describe()}else status.textContent='沒有可切換的教材。'
+ }
+ apply.onclick=async()=>{
+ if(switching)return
+ if(!online||state.closing||opened!==offsetOf(state)){status.textContent='請確認教室已連線，並重新開啟切換教材。';return}
+ const option=options[select.value]
+ switching=true;apply.disabled=true
+ try{
+ const saved=option.saved
+ const course=saved?saved.course:{...option.course,slides:option.course.slides.map(({typeCache,...s})=>s)}
+ if(!saved){
+ const {validate}=await import('./validate.js')
+ validate(course)
+ if(!course.appearance)course.appearance=EMSLook.preferences()
+ if(JSON.stringify(course).length>700000)throw Error('教材過大，請先拆分教材。')
+ }
+ if(!online||state.closing||opened!==offsetOf(state))throw Error('教室狀態已變更，請重新選擇。')
+ const old={...state,until:0}
+ if(state.until)old.left=Math.max(0,Math.ceil(state.until-(Date.now()+offset)/1000))
+ const base=saved?offsetOf(saved.view):(root.nextDeckOffset||1000)
+ const next=saved&&mode.value==='resume'?{...saved.view,until:0}:deckView(course,base,0,state.round+1,base)
+ if(isPoll(next.slide)){
+ Object.assign(next,root.pollSettings?.['p'+next.page])
+ if(next.slide.poll)next.slide.limit=pollConfig(next).mode==='manual'?0:5
+ }
+ const patch={course,view:next,summary:null,['savedDecks/d'+opened]:{course:spec,view:old}}
+ if(saved)patch['savedDecks/'+option.key]=null
+ else patch.nextDeckOffset=base+1000
+ status.textContent='正在切換…'
+ await update(loc(),patch)
+ dialog.close()
+ lib?.remember(id,course,uid).catch(console.error)
+ }catch(e){status.textContent='切換失敗，'+e.message}
+ finally{switching=false;apply.disabled=false}
+ }
+}
 function draw(){
  const ungrouped=host?root.groups===1:auto===1
  let s=r.slide,t=s.type,items=s.items||[],vote=['single','multi','sort','chart','branch'].includes(t),active=student&&r.user
@@ -405,10 +491,10 @@ function draw(){
  $('visibility').textContent=r.timer===false?'顯示全課計時器':'隱藏全課計時器'
  let left=Math.ceil(Math.max(0,r.until?r.until-r.now:r.left));$('timer').textContent=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':')
  $('controls').hidden=$('commands').hidden=!host;$('teamPanel').hidden=screenMode||ungrouped;$('compose').hidden=host;$('layout').className=host&&!ungrouped?'grid':''
- $('progress').max=r.total;$('progress').value=r.page+1
+ $('progress').max=r.total;$('progress').value=localPage(r)+1
  if(!screenMode&&!ungrouped){
  $('teamTitle').textContent=host?'各組情報　／　僅講師可看全部':r.user[0]+' 組情報　／　同組及講師可見'
- let msgs=list=>list.map(m=>'<div class=msg><strong>'+esc(m.by)+' · P'+m.page+'</strong><br>'+esc(m.text)+'</div>').join('')
+ let msgs=list=>list.filter(m=>m.page>offsetOf(r)&&m.page<=offsetOf(r)+r.total).map(m=>'<div class=msg><strong>'+esc(m.by)+' · P'+(m.page-offsetOf(r))+'</strong><br>'+esc(m.text)+'</div>').join('')
  let html=host?Object.entries(r.boards).map(([g,b])=>'<p>'+g+' 組　'+r.groups[g]+' 人</p>'+msgs(b)).join(''):msgs(r.board)||'<p>尚無情報</p>'
  if($('board').dataset.old!==html){$('board').innerHTML=html;$('board').dataset.old=html}
  }
@@ -423,10 +509,10 @@ function draw(){
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
  let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,selfSort(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(poll)pollUI(false);else if(isWall(s))wallUI();return}
- EMSLook.apply(r.appearance,r.page+1,r.total)
+ EMSLook.apply(r.appearance,localPage(r)+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
  if(host){
- $('titles').innerHTML=r.titles.map((v,i)=>'<option value='+i+'>'+(i+1)+' · '+esc(v)+'</option>').join('');$('titles').value=r.page
+ $('titles').innerHTML=r.titles.map((v,i)=>'<option value='+i+'>'+(i+1)+' · '+esc(v)+'</option>').join('');$('titles').value=localPage(r)
  $('note').hidden=false;$('note').textContent='講師筆記　'+s.note
  $('reveal').textContent=r.show?'重新開放':'收卷揭曉'
  }
@@ -525,8 +611,8 @@ function correct(s,v){return !!s.answer&&valid(s,v)&&JSON.stringify(s.type==='mu
 function calculate(d){
  const groups=Object.fromEntries([...'ABCDEF'].map(k=>[k,0])),points={...groups},users=d.users||{},slides=d.course.slides
  Object.values(users).forEach(u=>groups[u.team]++)
- slides.forEach((s,i)=>{for(let [k,v] of Object.entries(d.answers?.['p'+i]||{}))if(users[k]&&correct(s,v))points[users[k].team]++})
- let votes=Object.values(d.answers?.['p'+d.view.page]||{}).filter(v=>valid(d.view.slide,v)),s=slides[d.view.page]
+ slides.forEach((s,i)=>{for(let [k,v] of Object.entries(d.answers?.['p'+(offsetOf(d.view)+i)]||{}))if(users[k]&&correct(s,v))points[users[k].team]++})
+ let votes=Object.values(d.answers?.['p'+d.view.page]||{}).filter(v=>valid(d.view.slide,v)),s=slides[localPage(d.view)]
  const scores=d.groups===1?[]:Object.keys(groups).filter(g=>groups[g]).map(g=>[g,+(points[g]/groups[g]).toFixed(2)]).sort((a,b)=>b[1]-a[1])
  return {groups,members:Object.keys(users).length,submitted:isWall(s)?collect(d,d.view.page).submitted:votes.length,counts:(s.items||[]).map((_,i)=>votes.filter(v=>v.values.includes(i)).length),correct:votes.filter(v=>correct(s,v)).length,scores}
 }
@@ -562,14 +648,14 @@ if(student){
  function go(index){
  if(!Array.isArray(summary.readingPages)||!state||!user)return
  if(index<0||index>=state.total)return
- reading=index===state.page?null:index
+ reading=index===localPage(state)?null:index
  syncReading()
  $('readerNav').scrollIntoView({block:'start'})
  }
- $('readerPrev').onclick=()=>go((reading??state.page)-1)
- $('readerNext').onclick=()=>go((reading??state.page)+1)
+ $('readerPrev').onclick=()=>go((reading??localPage(state))-1)
+ $('readerNext').onclick=()=>go((reading??localPage(state))+1)
  $('readerMenu').onchange=e=>go(Number(e.target.value))
- $('readerFollow').onclick=()=>go(state.page)
+ $('readerFollow').onclick=()=>go(localPage(state))
 }
 function renderReading(page){
  const box=$('readerContent')
@@ -636,7 +722,7 @@ function syncReading(){
  $('layout').hidden=browsing
  if(!state)return
  $('timer').hidden=browsing||state.timer===false||!!state.slide.untimed
- const current=reading??state.page
+ const current=reading??localPage(state)
  $('progress').value=current+1
  if(!allowed){
  if(changed)EMSLook.apply(state.appearance,current+1,state.total)
@@ -647,13 +733,13 @@ function syncReading(){
  $('readerNext').disabled=current===pages.length-1
  $('readerFollow').hidden=!browsing
  $('readerState').textContent=(browsing?'自行瀏覽':'跟隨講師')+'　'+(current+1)+' / '+pages.length
- $('readerFollow').textContent='跟隨講師 · 第 '+(state.page+1)+' 頁'
+ $('readerFollow').textContent='跟隨講師 · 第 '+(localPage(state)+1)+' 頁'
  EMSLook.apply(state.appearance,current+1,state.total)
 }
 function paint(){
  if(!state)return
  const v=state,z=host?calculate(root):summary
- r={...v,slide:host?spec.slides[v.page]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:Object.values(board).reverse().slice(0,60),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
+ r={...v,slide:host?spec.slides[localPage(v)]:v.slide,base,now:(Date.now()+offset)/1000,user:user&&[user.team,user.name],mine,board:Object.values(board).reverse().slice(0,60),members:z.members||0,submitted:z.submitted||0,correct:v.correct||0,counts:v.counts||[]}
  if(host)Object.assign(r,{titles:spec.slides.map(s=>s.title),groups:z.groups,boards:Object.fromEntries([...'ABCDEF'].map(g=>[g,Object.values(root.boards?.[g]||{}).reverse().slice(0,60)]))})
  if(host&&isPoll(v.slide))r.submitted=pollData(root).total
  draw()
@@ -661,15 +747,15 @@ function paint(){
  $('ranks').textContent=v.show&&v.scores?.length?'累計平均答對題數　'+v.scores.map(([g,n])=>g+' 組 '+n).join('　·　'):''
 }
 async function control(cmd,to){
- if(!root||!online)return
- const v=state,s=spec.slides[v.page],now=(Date.now()+offset)/1000
+ if(!root||!online||switching||$('deckDialog').open)return
+ const v=state,s=spec.slides[localPage(v)],now=(Date.now()+offset)/1000
  let j=v.page,next={...v}
  if(cmd==='next'){if(s.type==='steps'&&v.step<s.items.length)next.step++;else j++}
  if(cmd==='prev'){if(v.step)next.step--;else j--}
- if(cmd==='jump')j=to
- if(!spec.slides[j])return
+ if(cmd==='jump')j=to+offsetOf(v)
+ if(!spec.slides[j-offsetOf(v)])return
  if(j!==v.page){
- next={...view(spec,j,0,v.round+1),timer:v.timer!==false}
+ next={...deckView(spec,j,0,v.round+1,offsetOf(v)),timer:v.timer!==false}
  if(isPoll(next.slide)&&root.pollSettings?.['p'+j]){
  Object.assign(next,root.pollSettings['p'+j])
  if(next.slide.poll)next.slide.limit=pollConfig(next).mode==='manual'?0:5
@@ -681,7 +767,7 @@ async function control(cmd,to){
  if(cmd==='reset'){next.left=s.seconds;next.until=0}
  if(cmd==='clear'){
  if(!confirm(isPoll(s)?'清空本頁所有手機票、手動票和其他回覆？':'清除本頁所有答案？'))return
- const resetView={...view(spec,j,0,v.round+1),timer:v.timer!==false,...root.pollSettings?.['p'+j]}
+ const resetView={...deckView(spec,j,0,v.round+1,offsetOf(v)),timer:v.timer!==false,...root.pollSettings?.['p'+j]}
  if(resetView.slide.poll)resetView.slide.limit=pollConfig(resetView).mode==='manual'?0:5
  await update(loc(),{view:resetView,['manual/p'+j]:null,['answers/p'+j]:null,['responses/p'+j]:null,['responses/sort'+j]:null,['likes/p'+j]:null,['merges/p'+j]:null});return
  }
@@ -695,7 +781,7 @@ async function control(cmd,to){
  }
  }
  else if(cmd==='reveal'&&isWall(s)){next.show=!v.show;next.published=true}else if(cmd==='reveal'){
- if(v.show)next={...view(spec,j,v.step,v.round+1),left:v.left,until:v.until,timer:v.timer!==false}
+ if(v.show)next={...deckView(spec,j,v.step,v.round+1,offsetOf(v)),left:v.left,until:v.until,timer:v.timer!==false}
  else{
  await update(loc('view'),{show:true,closing:true})
  const closed=(await get(loc())).val(),{counts,correct,scores}=calculate(closed),{note,...slide}=s
@@ -716,7 +802,7 @@ if(host){
 }
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c))
 $('titles').onchange=e=>cmd('jump',+e.target.value)
-if(host||screenMode)window.onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}
+if(host||screenMode)window.onkeydown=e=>{if($('deckDialog').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let c=({ArrowRight:'next',PageDown:'next',' ':'next',ArrowLeft:'prev',PageUp:'prev',t:'play',r:'reset'})[e.key];if(c){e.preventDefault();if(!e.repeat){if(host)cmd(c);else if(window.opener)window.opener.postMessage({id,c},location.origin)}}}
 async function api(d){
  if(!online)return false
  try{await set(loc('answers/p'+d.page+'/'+uid),{values:d.v,round:d.round});return true}catch(e){error(e);return false}
@@ -736,20 +822,20 @@ $('csv').onclick=()=>{
  for(let [k,u] of Object.entries(root.users||{}))spec.slides.forEach((s,i)=>{
  if(!['single','multi','branch','chart','sort'].includes(s.type))return
  if(s.type==='chart'&&Poll.config(s).other>=0){
- const b=ballot(root.responses?.['p'+i]?.[k],Poll.config(s))
+ const b=ballot(root.responses?.['p'+(offsetOf(state)+i)]?.[k],Poll.config(s))
  if(b)rows.push([id,root.groups===1?'':u.team,'匿名',i+1,s.title,b.choices.map(i=>i+1).join('、')+(b.reply?' · '+b.reply:'')])
  return
  }
- const v=root.answers?.['p'+i]?.[k];rows.push([id,root.groups===1?'':u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
+ const v=root.answers?.['p'+(offsetOf(state)+i)]?.[k];rows.push([id,root.groups===1?'':u.team,u.name,i+1,s.title,valid(s,v)?v.values.map(x=>x+1).join('、'):'未作答',s.answer?(correct(s,v)?1:0):''])
  })
  spec.slides.forEach((s,i)=>{
  if(s.type==='chart'){
- const data=root.manual?.['p'+i]
+ const data=root.manual?.['p'+(offsetOf(state)+i)]
  if(data){Poll.config(s).items.forEach((item,j)=>rows.push([id,'','手動',i+1,s.title,item,'',data.votes?.[j]||0]))
  for(const text of data.texts||[])rows.push([id,'','手動',i+1,s.title,text])}
  }
  if(!isWall(s))return
- for(const row of EMSLook.groups(collect(root,i).posts,s.type))rows.push([id,'',s.named?row.names.join('、'):'匿名',i+1,s.title,row.text,'',row.ids.length,s.type==='qa'?row.count:''])
+ for(const row of EMSLook.groups(collect(root,offsetOf(state)+i).posts,s.type))rows.push([id,'',s.named?row.names.join('、'):'匿名',i+1,s.title,row.text,'',row.ids.length,s.type==='qa'?row.count:''])
  })
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.download='EMS-'+id+'.csv';a.click()
 }
@@ -765,6 +851,7 @@ async function start(){
  if(host){
  listen('',d=>{
  if(!d)return gone()
+ if(state&&offsetOf(state)!==offsetOf(d.view)){currentManual=null;$('message').value='';window.scrollTo(0,0)}
  root=d;spec=d.course;state=d.view
  let {members,submitted}=calculate(d)
  const z={members,submitted}
@@ -808,6 +895,11 @@ async function start(){
  if(v.closing){$('net').textContent='收卷中…';return}
  $('net').textContent=online?'● 已連線':'重新連線中…'
  if(state?.page!==v.page||state?.round!==v.round||state?.show!==v.show)editingVote=false
+ if(state&&offsetOf(state)!==offsetOf(v)){
+ reading=null;menuPages=null;summary={};$('readerMenu').replaceChildren()
+ document.querySelectorAll('dialog.zoomPicture[open]').forEach(d=>d.close())
+ $('text').value='';window.scrollTo(0,0)
+ }
  state=v
  if(student&&pageKey!==v.page){mine=null;myRound=null;pageKey=v.page;ownPosts={};liked={};stopPosts?.();stopLikes?.()
  if(isWall(v.slide)||v.slide.poll){

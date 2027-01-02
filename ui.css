@@ -31,3 +31,10 @@ body:not(:has(article)) #readingHint{display:block;margin:.6em 0;color:#485f7e}
 #readerContent{overflow-wrap:anywhere;white-space:pre-line}
 #readerContent ol{padding-left:1.6em}
 #readerContent li{padding:.65em;margin:.45em 0;border:1px solid #c7d3eb;background:#ffffffed;border-radius:.55em}
+
+#deckDialog{width:min(480px,94vw);padding:22px;border:1px solid #bccbe2;border-radius:18px;color:#172b51;background:#fff}
+#deckDialog::backdrop{background:#0d1c3f88}
+#deckDialog label{display:block;margin:12px 0}
+#deckDialog select{margin-top:5px}
+#deckDialog p{font-size:15px;color:#415575!important}
+#deckDialog form{text-align:right}
