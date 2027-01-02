@@ -141,7 +141,7 @@ if(['cloud','ideas','qa'].includes(t)){
  refresh();return
 }
 if(t==='join'){
-if(student){main.innerHTML='<h1>已進入自主練習</h1><p>跟著講師翻頁。答案只存在這台裝置，請勿輸入個資。</p>';return}
+if(student){main.innerHTML=title;return}
 main.innerHTML='<div class=hero><div>'+title+'<input id=url placeholder="貼上已部署的學員網址（含 ?student=1）"><button id=gen>產生 QR Code</button></div><center id=code></center></div>'
 $('#url').value=url
 function qr(){try{url=new URL($('#url').value).href;if(!/^https?:/.test(url))throw Error();const q=new QR(0,0);q.addData(url);q.make();let m=q.getModuleCount(),path='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(q.isDark(i,j))path+='M'+j+' '+i+'h1v1h-1z';$('#code').innerHTML='<svg class=qr viewBox="-4 -4 '+(m+8)+' '+(m+8)+'" shape-rendering="crispEdges"><path d="'+path+'"/></svg>'}catch{$('#code').textContent='請提供可由手機開啟的網址'}}

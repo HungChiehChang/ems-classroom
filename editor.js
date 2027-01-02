@@ -271,7 +271,7 @@ function paint(){
  if(k==='answer'&&s.type==='multi')s[k].sort((a,b)=>a-b)
  if(k==='answer')$('form').querySelector('.typeControls small').textContent=''
  update()}
- l.append(el);parent.append(l)
+ l.append(el);parent.append(l);return l
  }
  field('chapter','章節名稱（可留白）')
  const all=document.createElement('button')
@@ -282,7 +282,7 @@ function paint(){
  course.slides.forEach(page=>page.chapter=name);paint()
  }}
  $('form').append(all)
- field('title','主標題',2);field('sub',s.type==='plain'?'內文（選填）':'引導文字',2)
+ field('title','主標題',2);const subField=field('sub',s.type==='plain'?'內文（選填）':'引導文字',2)
  const timing=document.createElement('div')
  timing.className='timing'
  timing.innerHTML='<label>計時秒數<input type=number min=1 max=86400 required></label><div class=row><label><input type=checkbox style="width:auto"> 不計時</label><button type=button>計時設定套用整份</button></div><small role=status></small>'
@@ -388,6 +388,11 @@ function paint(){
  }
  $('form').append(mediaBox)
  if(s.picture)field('caption','圖片替代文字')
+ if(s.type==='join'){
+ const help=document.createElement('small')
+ help.textContent='引導文字會顯示在學生的「加入課堂」頁面。未停在學員入口時，使用本份教材第一張學員入口的引導文字。'
+ subField.after(help)
+ }
  if(s.type==='cover'){field('label','英文標記');field('meta','課程資訊')}
  if(['cloud','ideas','qa'].includes(s.type)){
  const box=document.createElement('section')

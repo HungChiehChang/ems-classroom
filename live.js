@@ -566,7 +566,16 @@ function draw(){
  $('login').hidden=!student||!!active;$('room').hidden=!$('login').hidden
  $('brand').textContent=r.courseName+(active?'　／　'+(ungrouped?r.user[1]:r.user.join(' 組 · ')):host?'　／　講師':'')
  $('status').textContent=host?'已報到 '+r.members+' 人'+(isPoll(s)?'　合計 '+r.submitted+' 票':vote||isWall(s)?'　已答 '+r.submitted+' 人':''):''
- if(student&&!active)return
+ if(student&&!active){
+ const guide=$('joinGuide')
+ const text=(s.type==='join'?s.sub:r.joinGuide)||''
+ guide.hidden=!text.trim()
+ if(guide.textContent!==text){
+ guide.textContent=text
+ EMSLook.linkText(guide)
+ }
+ return
+ }
  $('timer').hidden=r.timer===false||!!s.untimed
  if(host){
  for(const cmd of ['play','reset'])document.querySelector('[data-c='+cmd+']').hidden=!!s.untimed
@@ -592,7 +601,7 @@ function draw(){
  if(!poll){publish.hidden=true;$('layout').classList.remove('pollResults')}
  if(poll){$('teamPanel').hidden=true;$('layout').classList.remove('grid')}
  document.querySelector('[data-c=clear]').textContent=poll?'清空票數':'重答'
- let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,selfReveal(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
+ let tag=[poll?JSON.stringify([r.pollMode,r.pollDisplay,student?null:r.pollColumns,r.published,ownPosts,student&&!!active]):'',r.id,r.page,r.round,r.step,r.show,t==='join'?s.sub:null,selfReveal(s)?myRound:null,isWall(s)?'wall':JSON.stringify(r.mine)].join('/')
  if(tag===last){if(t==='team')showTeam();else if(poll)pollUI(false);else if(isWall(s))wallUI();return}
  EMSLook.apply(r.appearance,localPage(r)+1,r.total)
  last=tag;window.speechSynthesis?.cancel()
@@ -966,6 +975,10 @@ async function start(){
  if(!d)return gone()
  if(state&&offsetOf(state)!==offsetOf(d.view)){currentManual=null;$('message').value='';window.scrollTo(0,0)}
  root=d;spec=d.course;state=d.view
+ if(state.joinGuide==null){
+ const guide=spec.slides.find(s=>s.type==='join')?.sub
+ if(guide)update(loc('view'),{joinGuide:guide}).catch(error)
+ }
  let {members,submitted}=calculate(d)
  const z={members,submitted}
  if(isPoll(state.slide)){
@@ -999,7 +1012,6 @@ async function start(){
  // Existing room rules require an A–F value even for individual participation.
  if(auto===1){
  $('team').parentElement.hidden=true
- $('login').querySelector('p').textContent='請使用暱稱。僅限虛構案例，請勿填入個資。'
  }else if(auto)$('team').parentElement.textContent='自動分組 · '+auto+' 組'
  listen('users/'+uid,u=>{user=u;stopBoard?.();if(u&&auto!==1)stopBoard=listen('boards/'+u.team,b=>{board=b||{};paint()});paint()})
  }

@@ -16,7 +16,9 @@ export function view(course,page=0,step=0,round=0){
  // A text poll is a private ideas response, with the option and optional note in one submission.
  slide={...slide,type:'ideas',poll:true,delayed:true,limit:slide.pollMode==='manual'?0:5,maxChars:220}
  }
- return {appearance:{...(course.appearance||EMSLook.original()),modified:course.modified||''},chapterLabel:EMSLook.chapter(course.slides,page),timer:course.timer??true,page,step,round,show:false,left:slide.untimed?0:slide.seconds,until:0,slide,total:course.slides.length,courseName:course.name}
+ // Late arrivals see the entry instructions even after the instructor advances.
+ const joinGuide=course.slides.find(s=>s.type==='join')?.sub||''
+ return {joinGuide,appearance:{...(course.appearance||EMSLook.original()),modified:course.modified||''},chapterLabel:EMSLook.chapter(course.slides,page),timer:course.timer??true,page,step,round,show:false,left:slide.untimed?0:slide.seconds,until:0,slide,total:course.slides.length,courseName:course.name}
 }
 export async function create(course,groups){
  if(course?.slides)course={...course,slides:course.slides.map(({typeCache,...page})=>page)}
